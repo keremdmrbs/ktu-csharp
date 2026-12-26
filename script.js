@@ -2915,7 +2915,7 @@ if (durum == "Aktif")
             const guestBannerCard = guestBanner.firstElementChild;
             const guestBannerTitle = document.getElementById("guest-banner-title");
             const guestBannerDescription = document.getElementById("guest-banner-description");
-            const guestBannerText = guestBannerTitle.parentElement;
+            const guestBannerText = document.getElementById("guest-banner-text");
             const guestBannerIcon = guestBanner.querySelector("svg");
             const bannerActivateButton = document.getElementById("banner-activate-btn");
 
