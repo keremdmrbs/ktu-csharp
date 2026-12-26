@@ -2910,6 +2910,20 @@ html.simple-mode #lg17-layer .lg17-title .w, html.simple-mode #lg17-layer .lg17-
 .google-led-button:disabled::before { opacity:.45; }
 html.simple-mode .google-led-button::before { animation:none !important; filter:none; }
 @media (prefers-reduced-motion:reduce) { .google-led-button::before { animation:none !important; filter:none; } }
+/* "Güz Dönemi Bitti" butonu: Google butonundaki dönen LED şerit, tema renginde */
+#final-prep-fab { border-color:transparent !important; }
+#final-prep-fab::before {
+    content:""; position:absolute; inset:-1px; z-index:0; padding:1.5px; border-radius:inherit; pointer-events:none;
+    background:conic-gradient(from var(--lg-a,0deg),transparent 0 58%,rgba(var(--accent-rgb),.35) 66%,var(--accent) 78%,color-mix(in srgb,var(--accent) 45%,#fff) 86%,var(--accent) 93%,transparent 100%);
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor;
+    mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+    filter:drop-shadow(0 0 3px rgba(var(--accent-rgb),.65));
+    animation:lg-spin 3.8s linear infinite;
+}
+#final-prep-fab::after { display:none; }
+html.simple-mode #final-prep-fab::before { animation:none !important; filter:none; }
+@media (prefers-reduced-motion:reduce) { #final-prep-fab::before { animation:none !important; filter:none; } }
 @media (max-width: 1199px) {
     .github-repo-link { gap: .2rem; padding: .35rem .4rem; font-size: .65rem; }
     .github-repo-link svg { width: .875rem; height: .875rem; }
