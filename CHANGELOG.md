@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.5.0...v1.6.0) (2026-12-26)
+
+
+### Features
+
+* add subtle LED border to GitHub button ([a1c34c7](https://github.com/keremdmrbs/ktu-csharp/commit/a1c34c75d6e215e187239751c87b7e6754f00945))
+
 ## [1.5.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.4.0...v1.5.0) (2026-12-26)
 
 
