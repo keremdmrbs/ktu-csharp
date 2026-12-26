@@ -7,6 +7,7 @@ An interactive C# learning platform built for Karadeniz Technical University (KT
 A self-built, license-gated study platform for the "Programming Fundamentals" (C#) course at Karadeniz Technical University — weekly lessons, coding exercises with an in-browser output simulator, quizzes, and exam prep, backed by Firebase and secured through a server-enforced license system.
 
 **Live site:** [ktu-csharp.vercel.app](https://ktu-csharp.vercel.app/)
+> **Demo Access:** Try the platform with the public demo key `KTU-DEMO-2027` (unlocks Week 1's first lesson, coding tasks, and quizzes in trial mode).
 
 ---
 
