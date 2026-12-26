@@ -1,0 +1,302 @@
+"use strict";
+
+const crypto = require("crypto");
+const { cert, getApps, initializeApp } = require("firebase-admin/app");
+const { FieldValue, getFirestore } = require("firebase-admin/firestore");
+
+const DEFAULT_TEMP_KEY_HASH = "8224604a2b7c32a9d3124aa4d3b09c441fd837d75c102e9cb877c0c19d7098dc";
+const REQUIRED_DATASETS = [
+    "OFFICIAL_COURSE_EXAMS",
+    "WEEKLY_QUIZ_QUESTIONS",
+    "FINAL_PREP_TASKS",
+    "FINAL_PREP_QUESTIONS",
+    "BUG_HUNT",
+    "FLASHCARDS",
+    "PRACTICE_TASKS"
+];
+
+function getDatabase() {
+    const rawServiceAccount = process.env.FIREBASE_SERVICE_ACCOUNT;
+    if (!rawServiceAccount) {
+        throw new Error("FIREBASE_SERVICE_ACCOUNT is not configured");
+    }
+
+    let serviceAccount;
+    try {
+        serviceAccount = JSON.parse(rawServiceAccount);
+    } catch {
+        throw new Error("FIREBASE_SERVICE_ACCOUNT is not valid JSON");
+    }
+
+    const app = getApps().length
+        ? getApps()[0]
+        : initializeApp({ credential: cert(serviceAccount) });
+    return getFirestore(app);
+}
+
+function getValidKeyHashes() {
+    const configuredHashes = process.env.VALID_KEY_HASHES;
+    if (typeof configuredHashes !== "string" || !configuredHashes.trim()) {
+        throw new Error("VALID_KEY_HASHES is not configured");
+    }
+
+    const hashes = configuredHashes.split(",").map((hash) => hash.trim()).filter(Boolean);
+    if (!hashes.length) throw new Error("VALID_KEY_HASHES is empty");
+    return new Set(hashes);
+}
+
+function parseBody(req) {
+    if (req.body && typeof req.body === "object" && !Buffer.isBuffer(req.body)) {
+        return req.body;
+    }
+    if (typeof req.body !== "string") return {};
+    try {
+        return JSON.parse(req.body);
+    } catch {
+        return null;
+    }
+}
+
+function sha256(value) {
+    return crypto.createHash("sha256").update(value).digest("hex");
+}
+
+function isRecord(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+async function activateTemporaryLicense(db, hash, deviceId, userName, deviceHint) {
+    const ref = db.collection("temp_keys").doc(hash);
+    let result;
+
+    try {
+        result = await db.runTransaction(async (transaction) => {
+            const snapshot = await transaction.get(ref);
+            const now = Date.now();
+            let data;
+
+            if (!snapshot.exists) {
+                if (hash !== DEFAULT_TEMP_KEY_HASH) return null;
+                data = {
+                    codeLabel: "KTU-5353-5353",
+                    maxUses: 70,
+                    durationHours: 24,
+                    usedCount: 0,
+                    usedDevices: [],
+                    active: true,
+                    createdAtMs: now
+                };
+            } else {
+                data = snapshot.data();
+            }
+
+            if (data.active === false || (data.expiresAtMs && now >= Number(data.expiresAtMs))) {
+                return null;
+            }
+
+            const maxUses = Number(data.maxUses) || 70;
+            const durationHours = Number(data.durationHours) || 24;
+            const usedDevices = Array.isArray(data.usedDevices) ? data.usedDevices : [];
+            const usedCount = Number(data.usedCount) || usedDevices.length;
+
+            if (usedDevices.includes(deviceId) || usedCount >= maxUses) return null;
+
+            const expiresAt = now + durationHours * 3600 * 1000;
+            const sessions = isRecord(data.sessions) ? { ...data.sessions } : {};
+            sessions[deviceId] = {
+                deviceId,
+                userName,
+                enteredAtMs: now,
+                expiresAtMs: expiresAt,
+                deviceHint,
+                revoked: false
+            };
+
+            transaction.set(ref, {
+                ...data,
+                codeLabel: data.codeLabel || (hash === DEFAULT_TEMP_KEY_HASH ? "KTU-5353-5353" : ""),
+                maxUses,
+                durationHours,
+                usedCount: usedCount + 1,
+                usedDevices: [...usedDevices, deviceId],
+                sessions,
+                active: true,
+                lastUsedAt: FieldValue.serverTimestamp()
+            }, { merge: true });
+
+            return {
+                licenseHash: hash,
+                isTemp: true,
+                expiresAt,
+                durationHours,
+                codeLabel: data.codeLabel || (hash === DEFAULT_TEMP_KEY_HASH ? "KTU-5353-5353" : "")
+            };
+        });
+    } catch (error) {
+        console.error("Temporary license activation failed:", error.code || error.message);
+        throw error;
+    }
+
+    return result;
+}
+
+async function validateStoredLicense(db, hash, deviceId, validKeyHashes) {
+    const tempSnapshot = await db.collection("temp_keys").doc(hash).get();
+    const now = Date.now();
+
+    if (tempSnapshot.exists) {
+        const data = tempSnapshot.data();
+        const session = data.sessions && data.sessions[deviceId];
+        const expiresAt = Number(session && session.expiresAtMs);
+        const valid = data.active !== false && !!session && session.revoked !== true &&
+            expiresAt > now && (!data.expiresAtMs || Number(data.expiresAtMs) > now);
+
+        if (!valid) return null;
+        return {
+            licenseHash: hash,
+            isTemp: true,
+            expiresAt,
+            durationHours: Number(data.durationHours) || 24,
+            codeLabel: data.codeLabel || ""
+        };
+    }
+
+    if (!validKeyHashes.has(hash)) return null;
+    const accessSnapshot = await db.collection("access_keys").doc(hash).get();
+    if (!accessSnapshot.exists) return null;
+    const data = accessSnapshot.data();
+    if (data.used !== true || data.revoked === true || data.deviceId !== deviceId) return null;
+
+    return { licenseHash: hash, isTemp: false };
+}
+
+async function getCourseContent(db) {
+    const snapshot = await db.collection("course_content").get();
+    const datasets = Object.create(null);
+    const lessons = [];
+
+    snapshot.forEach((document) => {
+        const value = document.data();
+        if (value.type === "dataset" && typeof value.name === "string") {
+            datasets[value.name] = value.content;
+        } else if (value.type === "lesson") {
+            const lesson = { ...value };
+            delete lesson.type;
+            delete lesson.updatedAt;
+            lesson.id = lesson.id || document.id.replace(/^lesson_/, "");
+            lessons.push(lesson);
+        }
+    });
+
+    const missing = REQUIRED_DATASETS.filter((name) =>
+        !Object.prototype.hasOwnProperty.call(datasets, name)
+    );
+    const invalid = missing.length ||
+        !Array.isArray(datasets.OFFICIAL_COURSE_EXAMS) ||
+        !isRecord(datasets.WEEKLY_QUIZ_QUESTIONS) ||
+        !Array.isArray(datasets.FINAL_PREP_TASKS) ||
+        !Array.isArray(datasets.FINAL_PREP_QUESTIONS) ||
+        !isRecord(datasets.BUG_HUNT) ||
+        !isRecord(datasets.FLASHCARDS) ||
+        !isRecord(datasets.PRACTICE_TASKS) ||
+        !lessons.length;
+
+    if (invalid) throw new Error("course_content collection is incomplete or invalid");
+
+    lessons.sort((a, b) =>
+        String(a.order || "").localeCompare(String(b.order || ""), undefined, { numeric: true }) ||
+        String(a.id).localeCompare(String(b.id))
+    );
+    return { datasets, lessons };
+}
+
+module.exports = async function contentHandler(req, res) {
+    res.setHeader("Cache-Control", "no-store");
+    if (req.method !== "POST") {
+        res.setHeader("Allow", "POST");
+        return res.status(405).json({ error: "Yalnızca POST istekleri desteklenir." });
+    }
+
+    const body = parseBody(req);
+    if (!body) return res.status(400).json({ error: "Geçersiz JSON gövdesi." });
+
+    const deviceId = typeof body.deviceId === "string" ? body.deviceId : "";
+    if (!/^[A-Za-z0-9_-]{6,100}$/.test(deviceId)) {
+        return res.status(400).json({ error: "Geçersiz cihaz kimliği." });
+    }
+
+    const rawKey = typeof body.licenseKey === "string" ? body.licenseKey.trim().toUpperCase() : "";
+    const storedHash = typeof body.licenseHash === "string" ? body.licenseHash.trim().toLowerCase() : "";
+    if (rawKey.length > 128 || (rawKey && storedHash)) {
+        return res.status(400).json({ error: "Geçersiz lisans isteği." });
+    }
+    if (!rawKey && !/^[a-f0-9]{64}$/.test(storedHash)) {
+        return res.status(401).json({ error: "Lisans doğrulanamadı." });
+    }
+
+    try {
+        const validKeyHashes = getValidKeyHashes();
+        const db = getDatabase();
+        let license;
+
+        if (rawKey) {
+            const hash = sha256(rawKey);
+            const tempSnapshot = await db.collection("temp_keys").doc(hash).get();
+            if (tempSnapshot.exists || hash === DEFAULT_TEMP_KEY_HASH) {
+                license = await activateTemporaryLicense(
+                    db,
+                    hash,
+                    deviceId,
+                    typeof body.userName === "string" ? body.userName.slice(0, 40) : "",
+                    typeof body.deviceHint === "string" ? body.deviceHint.slice(0, 80) : "web"
+                );
+            } else if (validKeyHashes.has(hash)) {
+                const ref = db.collection("access_keys").doc(hash);
+                const activated = await db.runTransaction(async (transaction) => {
+                    const snapshot = await transaction.get(ref);
+                    const data = snapshot.exists ? snapshot.data() : {};
+                    if (data.revoked === true || data.used === true) return false;
+                    const update = {
+                        used: true,
+                        usedAt: FieldValue.serverTimestamp(),
+                        deviceHint: typeof body.deviceHint === "string" ? body.deviceHint.slice(0, 80) : "web",
+                        deviceId
+                    };
+                    if (typeof body.userName === "string" && body.userName.trim()) {
+                        update.userName = body.userName.slice(0, 40);
+                    }
+                    transaction.set(ref, update, { merge: true });
+                    return true;
+                });
+                if (activated) license = { licenseHash: hash, isTemp: false };
+            }
+        } else {
+            license = await validateStoredLicense(db, storedHash, deviceId, validKeyHashes);
+        }
+
+        if (!license) return res.status(401).json({ error: "Lisans doğrulanamadı." });
+        if (body.updateProfile === true && typeof body.userName === "string") {
+            const userName = body.userName.slice(0, 40);
+            try {
+                if (license.isTemp) {
+                    await db.collection("temp_keys").doc(license.licenseHash).update({
+                        [`sessions.${deviceId}.userName`]: userName
+                    });
+                } else {
+                    await db.collection("access_keys").doc(license.licenseHash).update({ userName });
+                }
+            } catch (error) {
+                console.error("License profile update failed:", error.code || error.message);
+            }
+        }
+        if (body.validateOnly === true) {
+            return res.status(200).json({ ok: true, valid: true, ...license });
+        }
+
+        const content = await getCourseContent(db);
+        return res.status(200).json({ ok: true, ...license, content });
+    } catch (error) {
+        console.error("Content API request failed:", error.code || error.message);
+        return res.status(500).json({ error: "İçerik servisi şu anda kullanılamıyor." });
+    }
+};

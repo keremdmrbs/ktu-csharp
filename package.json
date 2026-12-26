@@ -1,0 +1,23 @@
+{
+  "name": "ktu-csharp",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/keremdmrbs/ktu-csharp.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/keremdmrbs/ktu-csharp/issues"
+  },
+  "homepage": "https://github.com/keremdmrbs/ktu-csharp#readme",
+  "dependencies": {
+    "firebase-admin": "^14.7.0"
+  }
+}
