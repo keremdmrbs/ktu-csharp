@@ -1,8 +1,13 @@
+## Overview
+
+An interactive C# learning platform built for Karadeniz Technical University (KTÜ) students, featuring structured lessons, quizzes, coding tasks, and a server-side license gating architecture hosted on Vercel with Firebase Firestore. Sensitive study content, key hashes, and IP-based rate limiting/temporary bans are enforced on the backend via `/api/content` (`firebase-admin`), keeping the public repository safe for portfolio showcase.
+
 # KTÜ Bilgisayar Programcılığı — C# Lecture Notes Platform
 
 A self-built, license-gated study platform for the "Programming Fundamentals" (C#) course at Karadeniz Technical University — weekly lessons, coding exercises with an in-browser output simulator, quizzes, and exam prep, backed by Firebase and secured through a server-enforced license system.
 
 **Live site:** [ktu-csharp.vercel.app](https://ktu-csharp.vercel.app/)
+> **Demo Access:** Try the platform with the public demo key `KTU-DEMO-2027` (unlocks Week 1's first lesson, coding tasks, and quizzes in trial mode).
 
 ---
 
@@ -68,3 +73,8 @@ Lesson content, quizzes, and exam materials are intentionally not included/reada
 ---
 
 Built and maintained by [Kerem](https://github.com/keremdmrbs).
+
+<img width="2150" height="1516" alt="pasted-1798302839520-framed" src="https://github.com/user-attachments/assets/adecbfac-8cea-457a-aa27-12aac2ea886b" />
+<img width="2150" height="1516" alt="pasted-1798303305751-framed" src="https://github.com/user-attachments/assets/ea79d494-ea50-4292-9a0d-8be89c54ea18" />
+<img width="2150" height="1516" alt="pasted-1798303336101-framed" src="https://github.com/user-attachments/assets/eb31fe42-677b-402f-ad53-307923ccccae" />
+<img width="2150" height="1516" alt="pasted-1798303370837-framed" src="https://github.com/user-attachments/assets/62180b50-c99a-4b14-ba15-c80439718996" />
