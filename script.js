@@ -2233,7 +2233,7 @@ if (durum == "Aktif")
             } catch (err) { /* Ses desteği yoksa sessizce devam et. */ }
         }
         // isSystem: sistem mesajları, pop-up bildirimleri kapalı olsa da gösterilir
-        function showToast(msg, isSystem = false) {
+        function showToast(msg, isSystem = false, duration = 2600) {
             if (!isSystem && !state.popupsEnabled) return;
             const box = document.getElementById("toast-box");
             const txt = document.getElementById("toast-text");
@@ -2245,7 +2245,7 @@ if (durum == "Aktif")
             toastTimer = setTimeout(() => {
                 box.classList.add("opacity-0", "translate-y-4");
                 box.classList.remove("opacity-100", "translate-y-0");
-            }, 2600);
+            }, duration);
         }
 
         function copyTextSafe(text) {
@@ -7735,7 +7735,7 @@ if (durum == "Aktif")
             }
             if (showFullscreenSuggestion) {
                 setTimeout(() => {
-                    showToast("Siteyi daha rahat kullanmak için tam ekran modunu açmanı öneririz.", true);
+                    showToast("Siteyi daha rahat kullanmak için F11 tuşuna basarak tam ekran modunu açabilirsin.", true, 6000);
                 }, 4200);
             }
 
