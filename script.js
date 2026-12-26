@@ -7725,6 +7725,20 @@ if (durum == "Aktif")
                 }, 1400);
             }
 
+            let showFullscreenSuggestion = true;
+            try {
+                const suggestionKey = "ktu_fullscreen_suggestion_shown_v1";
+                showFullscreenSuggestion = sessionStorage.getItem(suggestionKey) !== "1";
+                if (showFullscreenSuggestion) sessionStorage.setItem(suggestionKey, "1");
+            } catch (error) {
+                console.warn("Tam ekran önerisi oturumda saklanamadı:", error);
+            }
+            if (showFullscreenSuggestion) {
+                setTimeout(() => {
+                    showToast("Siteyi daha rahat kullanmak için tam ekran modunu açmanı öneririz.", true);
+                }, 4200);
+            }
+
             // Kalıcı Notlar (çoklu not + zengin metin; ilerleme sıfırlansa bile silinmez)
             const NOTES_V1 = "ktu_csharp_user_notes_v1";
             const NOTES_V2 = "ktu_csharp_user_notes_v2";
