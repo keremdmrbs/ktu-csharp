@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.1.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.0.1...v1.1.0) (2026-12-26)
+
+
+### Features
+
+* enhance Google sign-in button with new design and animation ([0e9f950](https://github.com/keremdmrbs/ktu-csharp/commit/0e9f950f54a9a98fc642d6415abc06e642ffd10b))
+* implement progress tracking API with Firebase integration ([b9e6891](https://github.com/keremdmrbs/ktu-csharp/commit/b9e6891edb174854767ca0ed46ef4bffad1794e3))
+* integrate Google sign-in for license management and update related functionality ([d0802d3](https://github.com/keremdmrbs/ktu-csharp/commit/d0802d3c9d93d64bf5468240178356346b5ff4db))
+
+
+### Bug Fixes
+
+* switch api to ESM ([3d9c433](https://github.com/keremdmrbs/ktu-csharp/commit/3d9c433cbf2391608a00454a79765f95453b2230))
+* update Google sign-in messages for clarity on license requirements ([6c3a6a3](https://github.com/keremdmrbs/ktu-csharp/commit/6c3a6a369c79dbe5e4c6643bac7ea5df39dd0e54))
+* update jose dependency version and add overrides ([74a2522](https://github.com/keremdmrbs/ktu-csharp/commit/74a252235938a0ab207407ce9772ad13e613df17))
+
 ## [1.0.1](https://github.com/keremdmrbs/ktu-csharp/compare/v1.0.0...v1.0.1) (2026-12-26)
 
 
