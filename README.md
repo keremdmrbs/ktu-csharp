@@ -60,7 +60,7 @@ The serverless function needs these environment variables (set them in your Verc
 | `DEMO_KEY_ENABLED` | Set to `true` to enable the demo license; otherwise the demo key is disabled |
 | `DEMO_KEY_HASH` | SHA-256 hash of the normalized demo key `KTU-DEMO-2027` |
 
-You'll also need your own Firebase project (Firestore + Auth enabled) and the corresponding web config in `script.js`.
+You'll also need your own Firebase project (Firestore + Auth enabled), the corresponding web config in `script.js`, and Google as an enabled sign-in provider in Firebase Authentication. Add the local and deployed hostnames to Firebase's authorized domains.
 
 ## Note on content
 

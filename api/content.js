@@ -2,6 +2,7 @@
 
 const crypto = require("crypto");
 const net = require("net");
+const { getAuth } = require("firebase-admin/auth");
 const { cert, getApps, initializeApp } = require("firebase-admin/app");
 const { FieldValue, Timestamp, getFirestore } = require("firebase-admin/firestore");
 
@@ -25,7 +26,7 @@ const REQUIRED_DATASETS = [
 ];
 let demoContentCache = null;
 
-function getDatabase() {
+function getFirebaseApp() {
     const rawServiceAccount = process.env.FIREBASE_SERVICE_ACCOUNT;
     if (!rawServiceAccount) {
         throw new Error("FIREBASE_SERVICE_ACCOUNT is not configured");
@@ -41,7 +42,21 @@ function getDatabase() {
     const app = getApps().length
         ? getApps()[0]
         : initializeApp({ credential: cert(serviceAccount) });
-    return getFirestore(app);
+    return app;
+}
+
+function getDatabase() {
+    return getFirestore(getFirebaseApp());
+}
+
+function getBearerToken(req) {
+    const authorization = req.headers &&
+        (req.headers.authorization || req.headers.Authorization);
+    if (authorization == null || authorization === "") return "";
+    if (typeof authorization !== "string") throw new Error("Invalid Authorization header");
+    const match = authorization.match(/^Bearer\s+([^\s]+)$/i);
+    if (!match) throw new Error("Invalid Authorization header");
+    return match[1];
 }
 
 function getValidKeyHashes() {
@@ -199,7 +214,7 @@ function isRecord(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-async function activateTemporaryLicense(db, hash, deviceId, userName, deviceHint) {
+async function activateTemporaryLicense(db, hash, deviceId, userName, deviceHint, uid) {
     const ref = db.collection("temp_keys").doc(hash);
     let result;
 
@@ -237,7 +252,8 @@ async function activateTemporaryLicense(db, hash, deviceId, userName, deviceHint
 
             const expiresAt = now + durationHours * 3600 * 1000;
             const sessions = isRecord(data.sessions) ? { ...data.sessions } : {};
-            sessions[deviceId] = {
+            const linkedUids = Array.isArray(data.linkedUids) ? [...data.linkedUids] : [];
+            const session = {
                 deviceId,
                 userName,
                 enteredAtMs: now,
@@ -245,6 +261,11 @@ async function activateTemporaryLicense(db, hash, deviceId, userName, deviceHint
                 deviceHint,
                 revoked: false
             };
+            if (uid) {
+                session.uid = uid;
+                if (!linkedUids.includes(uid)) linkedUids.push(uid);
+            }
+            sessions[deviceId] = session;
 
             transaction.set(ref, {
                 ...data,
@@ -254,6 +275,7 @@ async function activateTemporaryLicense(db, hash, deviceId, userName, deviceHint
                 usedCount: usedCount + 1,
                 usedDevices: [...usedDevices, deviceId],
                 sessions,
+                ...(uid ? { linkedUids } : {}),
                 active: true,
                 lastUsedAt: FieldValue.serverTimestamp()
             }, { merge: true });
@@ -263,7 +285,8 @@ async function activateTemporaryLicense(db, hash, deviceId, userName, deviceHint
                 isTemp: true,
                 expiresAt,
                 durationHours,
-                codeLabel: data.codeLabel || (hash === DEFAULT_TEMP_KEY_HASH ? "KTU-5353-5353" : "")
+                codeLabel: data.codeLabel || (hash === DEFAULT_TEMP_KEY_HASH ? "KTU-5353-5353" : ""),
+                isGoogleLinked: !!uid
             };
         });
     } catch (error) {
@@ -274,7 +297,7 @@ async function activateTemporaryLicense(db, hash, deviceId, userName, deviceHint
     return result;
 }
 
-async function validateStoredLicense(db, hash, deviceId, validKeyHashes) {
+async function validateStoredLicense(db, hash, deviceId, validKeyHashes, uid = "") {
     const tempSnapshot = await db.collection("temp_keys").doc(hash).get();
     const now = Date.now();
 
@@ -283,6 +306,7 @@ async function validateStoredLicense(db, hash, deviceId, validKeyHashes) {
         const session = data.sessions && data.sessions[deviceId];
         const expiresAt = Number(session && session.expiresAtMs);
         const valid = data.active !== false && !!session && session.revoked !== true &&
+            (!uid || !session.uid || session.uid === uid) &&
             expiresAt > now && (!data.expiresAtMs || Number(data.expiresAtMs) > now);
 
         if (!valid) return null;
@@ -291,7 +315,8 @@ async function validateStoredLicense(db, hash, deviceId, validKeyHashes) {
             isTemp: true,
             expiresAt,
             durationHours: Number(data.durationHours) || 24,
-            codeLabel: data.codeLabel || ""
+            codeLabel: data.codeLabel || "",
+            isGoogleLinked: !!session.uid
         };
     }
 
@@ -299,9 +324,112 @@ async function validateStoredLicense(db, hash, deviceId, validKeyHashes) {
     const accessSnapshot = await db.collection("access_keys").doc(hash).get();
     if (!accessSnapshot.exists) return null;
     const data = accessSnapshot.data();
-    if (data.used !== true || data.revoked === true || data.deviceId !== deviceId) return null;
+    if (data.used !== true || data.revoked === true || data.deviceId !== deviceId ||
+        (uid && data.uid && data.uid !== uid)) {
+        return null;
+    }
 
-    return { licenseHash: hash, isTemp: false };
+    return { licenseHash: hash, isTemp: false, isGoogleLinked: !!data.uid };
+}
+
+function isActiveTempSession(data, session, now) {
+    const expiresAt = Number(session && session.expiresAtMs);
+    return data.active !== false && !!session && session.revoked !== true &&
+        expiresAt > now && (!data.expiresAtMs || Number(data.expiresAtMs) > now);
+}
+
+function toTempLicense(hash, data, session) {
+    return {
+        licenseHash: hash,
+        isTemp: true,
+        expiresAt: Number(session.expiresAtMs),
+        durationHours: Number(data.durationHours) || 24,
+        codeLabel: data.codeLabel || "",
+        isGoogleLinked: !!session.uid
+    };
+}
+
+async function bindDeviceAccessKey(db, document, deviceId, uid, validKeyHashes) {
+    if (!validKeyHashes.has(document.id)) return null;
+    const ref = document.ref;
+    return db.runTransaction(async (transaction) => {
+        const snapshot = await transaction.get(ref);
+        if (!snapshot.exists) return null;
+        const data = snapshot.data();
+        if (data.used !== true || data.revoked === true || data.deviceId !== deviceId ||
+            (data.uid && data.uid !== uid)) {
+            return null;
+        }
+        if (!data.uid) transaction.update(ref, { uid });
+        return { licenseHash: document.id, isTemp: false, isGoogleLinked: true };
+    });
+}
+
+async function bindDeviceTempLicense(db, document, deviceId, uid) {
+    const ref = document.ref;
+    return db.runTransaction(async (transaction) => {
+        const snapshot = await transaction.get(ref);
+        if (!snapshot.exists) return null;
+        const data = snapshot.data();
+        const session = data.sessions && data.sessions[deviceId];
+        if (!isActiveTempSession(data, session, Date.now()) || (session.uid && session.uid !== uid)) {
+            return null;
+        }
+        if (!session.uid) {
+            transaction.update(ref, {
+                [`sessions.${deviceId}.uid`]: uid,
+                linkedUids: FieldValue.arrayUnion(uid)
+            });
+        }
+        return toTempLicense(document.id, data, { ...session, uid });
+    });
+}
+
+async function findAccountLicense(db, uid, deviceId, validKeyHashes) {
+    const keysByUid = await db.collection("access_keys").where("uid", "==", uid).get();
+    for (const document of keysByUid.docs) {
+        const data = document.data();
+        if (validKeyHashes.has(document.id) && data.used === true && data.revoked !== true) {
+            return { licenseHash: document.id, isTemp: false, isGoogleLinked: true };
+        }
+    }
+
+    const tempKeysByUid = await db.collection("temp_keys").where("linkedUids", "array-contains", uid).get();
+    for (const document of tempKeysByUid.docs) {
+        const data = document.data();
+        const session = data.sessions && data.sessions[deviceId];
+        if (session && session.uid === uid && isActiveTempSession(data, session, Date.now())) {
+            return toTempLicense(document.id, data, session);
+        }
+    }
+
+    const keysByDevice = await db.collection("access_keys").where("deviceId", "==", deviceId).get();
+    for (const document of keysByDevice.docs) {
+        const license = await bindDeviceAccessKey(db, document, deviceId, uid, validKeyHashes);
+        if (license) return license;
+    }
+
+    const tempKeysByDevice = await db.collection("temp_keys").where("usedDevices", "array-contains", deviceId).get();
+    for (const document of tempKeysByDevice.docs) {
+        const license = await bindDeviceTempLicense(db, document, deviceId, uid);
+        if (license) return license;
+    }
+
+    return null;
+}
+
+async function updateLicenseProfile(db, license, deviceId, userName) {
+    try {
+        if (license.isTemp) {
+            await db.collection("temp_keys").doc(license.licenseHash).update({
+                [`sessions.${deviceId}.userName`]: userName
+            });
+        } else {
+            await db.collection("access_keys").doc(license.licenseHash).update({ userName });
+        }
+    } catch (error) {
+        console.error("License profile update failed:", error.code || error.message);
+    }
 }
 
 async function getCourseContent(db) {
@@ -430,6 +558,30 @@ module.exports = async function contentHandler(req, res) {
         return res.status(500).json({ error: "İçerik servisi şu anda kullanılamıyor." });
     }
 
+    if (req.method !== "POST") {
+        res.setHeader("Allow", "POST");
+        return res.status(405).json({ error: "Yalnızca POST istekleri desteklenir." });
+    }
+    if (!body) return res.status(400).json({ error: "Geçersiz JSON gövdesi." });
+
+    let uid = "";
+    try {
+        const token = getBearerToken(req);
+        if (token) {
+            const decodedToken = await getAuth(getFirebaseApp()).verifyIdToken(token);
+            if (!decodedToken || typeof decodedToken.uid !== "string" || !decodedToken.uid) {
+                throw new Error("Firebase ID token does not contain a UID");
+            }
+            if (!decodedToken.firebase || decodedToken.firebase.sign_in_provider !== "google.com") {
+                throw new Error("Firebase ID token is not from Google sign-in");
+            }
+            uid = decodedToken.uid;
+        }
+    } catch (error) {
+        console.warn("Firebase ID token verification failed:", error.code || error.message);
+        return res.status(401).json({ error: "Google oturumu doğrulanamadı." });
+    }
+
     if (demoConfig.hash && submittedHash === demoConfig.hash) {
         if (!demoConfig.enabled) {
             return res.status(401).json({ error: "Deneme modu şu anda kapalı." });
@@ -448,12 +600,6 @@ module.exports = async function contentHandler(req, res) {
         }
     }
 
-    if (req.method !== "POST") {
-        res.setHeader("Allow", "POST");
-        return res.status(405).json({ error: "Yalnızca POST istekleri desteklenir." });
-    }
-    if (!body) return res.status(400).json({ error: "Geçersiz JSON gövdesi." });
-
     const deviceId = typeof body.deviceId === "string" ? body.deviceId : "";
     if (!/^[A-Za-z0-9_-]{6,100}$/.test(deviceId)) {
         return res.status(400).json({ error: "Geçersiz cihaz kimliği." });
@@ -465,6 +611,36 @@ module.exports = async function contentHandler(req, res) {
     } catch (error) {
         console.error("License allowlist is not configured:", error.message);
         return res.status(500).json({ error: "Lisans servisi yapılandırması eksik." });
+    }
+
+    if (body.accountLookup === true && !uid) {
+        return res.status(401).json({ error: "Google ile giriş yapmanız gerekiyor." });
+    }
+
+    if (uid) {
+        try {
+            const accountLicense = await findAccountLicense(db, uid, deviceId, validKeyHashes);
+            if (accountLicense) {
+                if (body.updateProfile === true && typeof body.userName === "string") {
+                    await updateLicenseProfile(db, accountLicense, deviceId, body.userName.slice(0, 40));
+                }
+                if (body.validateOnly === true) {
+                    return res.status(200).json({ ok: true, valid: true, ...accountLicense });
+                }
+                const content = await getCourseContent(db);
+                return res.status(200).json({ ok: true, ...accountLicense, content });
+            }
+        } catch (error) {
+            console.error("Google account license lookup failed:", error.code || error.message);
+            return res.status(500).json({ error: "Lisans hesabı şu anda doğrulanamıyor." });
+        }
+    }
+
+    if (body.accountLookup === true) {
+        return res.status(404).json({
+            error: "Bu Google hesabına veya cihaza bağlı etkin bir lisans bulunamadı.",
+            code: "LICENSE_NOT_FOUND"
+        });
     }
 
     if (hasLicenseKey && hasLicenseHash) {
@@ -506,7 +682,8 @@ module.exports = async function contentHandler(req, res) {
                     hash,
                     deviceId,
                     typeof body.userName === "string" ? body.userName.slice(0, 40) : "",
-                    typeof body.deviceHint === "string" ? body.deviceHint.slice(0, 80) : "web"
+                    typeof body.deviceHint === "string" ? body.deviceHint.slice(0, 80) : "web",
+                    uid
                 );
             } else if (validKeyHashes.has(hash)) {
                 const ref = db.collection("access_keys").doc(hash);
@@ -518,7 +695,8 @@ module.exports = async function contentHandler(req, res) {
                         used: true,
                         usedAt: FieldValue.serverTimestamp(),
                         deviceHint: typeof body.deviceHint === "string" ? body.deviceHint.slice(0, 80) : "web",
-                        deviceId
+                        deviceId,
+                        ...(uid ? { uid } : {})
                     };
                     if (typeof body.userName === "string" && body.userName.trim()) {
                         update.userName = body.userName.slice(0, 40);
@@ -526,26 +704,15 @@ module.exports = async function contentHandler(req, res) {
                     transaction.set(ref, update, { merge: true });
                     return true;
                 });
-                if (activated) license = { licenseHash: hash, isTemp: false };
+                if (activated) license = { licenseHash: hash, isTemp: false, isGoogleLinked: !!uid };
             }
         } else {
-            license = await validateStoredLicense(db, storedHash, deviceId, validKeyHashes);
+            license = await validateStoredLicense(db, storedHash, deviceId, validKeyHashes, uid);
         }
 
         if (!license) return rejectFailedAttempt(db, ipHash, clientIp, res);
         if (body.updateProfile === true && typeof body.userName === "string") {
-            const userName = body.userName.slice(0, 40);
-            try {
-                if (license.isTemp) {
-                    await db.collection("temp_keys").doc(license.licenseHash).update({
-                        [`sessions.${deviceId}.userName`]: userName
-                    });
-                } else {
-                    await db.collection("access_keys").doc(license.licenseHash).update({ userName });
-                }
-            } catch (error) {
-                console.error("License profile update failed:", error.code || error.message);
-            }
+            await updateLicenseProfile(db, license, deviceId, body.userName.slice(0, 40));
         }
         if (body.validateOnly === true) {
             return res.status(200).json({ ok: true, valid: true, ...license });

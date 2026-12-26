@@ -111,6 +111,17 @@
 
             <!-- Misafir Girişi Ayırıcı & Buton -->
             <div class="space-y-3">
+                <button
+                    id="google-signin-btn"
+                    type="button"
+                    class="w-full py-3 px-4 rounded-2xl bg-white hover:bg-slate-100 text-slate-800 border border-white/20 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition cursor-pointer"
+                >
+                    <span class="text-lg font-extrabold text-blue-600" aria-hidden="true">G</span>
+                    <span>Google ile Giriş Yap</span>
+                </button>
+                <p class="text-[11px] text-center t-muted leading-relaxed">
+                    Google girişi isteğe bağlıdır; deneme modu giriş yapmadan kullanılabilir.
+                </p>
                 <div class="flex items-center gap-3">
                     <span class="h-px flex-1 bg-white/10"></span>
                     <span class="text-[11px] uppercase tracking-wider t-muted">veya</span>
@@ -352,6 +363,9 @@
                 <p id="drawer-license-desc" class="text-xs t-secondary leading-relaxed"></p>
                 <button id="drawer-activate-btn" type="button" class="hidden accent-btn w-full py-2.5 px-4 rounded-xl text-xs cursor-pointer">
                     Lisans Anahtarını Aktifleştir
+                </button>
+                <button id="link-license-google-btn" type="button" class="hidden w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-800 text-xs font-semibold transition cursor-pointer">
+                    Lisansını Google'a Bağla
                 </button>
             </div>
 

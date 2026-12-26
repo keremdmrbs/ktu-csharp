@@ -1,7 +1,7 @@
 
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getFirestore, doc, serverTimestamp, collection, query, orderBy, limit, onSnapshot, setDoc, addDoc, updateDoc, deleteDoc, arrayUnion, increment } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-        import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 
 let OFFICIAL_COURSE_EXAMS = [];
 let WEEKLY_QUIZ_QUESTIONS = {};
@@ -1556,10 +1556,15 @@ class Program
 
         let db = null;
         let auth = null;
+        let licenseAuth = null;
+        let licenseAuthReady = Promise.resolve();
         try {
             const fbApp = initializeApp(firebaseConfig);
             db = getFirestore(fbApp);
             auth = getAuth(fbApp);
+            const licenseAuthApp = initializeApp(firebaseConfig, "license-account");
+            licenseAuth = getAuth(licenseAuthApp);
+            licenseAuthReady = licenseAuth.authStateReady();
         } catch (err) {
             console.error("Firebase başlatma hatası:", err);
         }
@@ -1658,10 +1663,22 @@ class Program
 
         async function requestContentApi(payload) {
             let response;
+            let idToken = "";
             try {
+                await licenseAuthReady;
+                if (licenseAuth && licenseAuth.currentUser) {
+                    idToken = await licenseAuth.currentUser.getIdToken();
+                }
+            } catch (error) {
+                console.error("Google oturum anahtarı alınamadı:", error);
+                return { ok: false, status: 0, message: "Google oturumu doğrulanamadı. Tekrar giriş yapmayı dene." };
+            }
+            try {
+                const headers = { "Content-Type": "application/json" };
+                if (idToken) headers.Authorization = `Bearer ${idToken}`;
                 response = await fetch("/api/content", {
                     method: "POST",
-                    headers: { "Content-Type": "application/json" },
+                    headers,
                     cache: "no-store",
                     body: JSON.stringify(payload)
                 });
@@ -1728,6 +1745,7 @@ class Program
             authorized: false,
             guestMode: false,
             demoMode: false,
+            googleLinked: false,
             isTempLicense: false,
             tempExpiresAt: 0,
             tempKeyHash: "",
@@ -1845,6 +1863,7 @@ class Program
                 state.homepageHidden = state.homepageHidden.filter(id => validHomeSections.includes(id));
                 state.uiSounds = !!state.uiSounds;
                 state.completionSounds = !!state.completionSounds;
+                state.googleLinked = state.googleLinked === true;
                 if (!Array.isArray(state.dismissedWeekWarnings)) state.dismissedWeekWarnings = [];
                 if (!Array.isArray(state.readNotifications)) state.readNotifications = [];
                 if (!["dark", "light"].includes(state.jellykitMode)) state.jellykitMode = "dark";
@@ -1896,6 +1915,7 @@ class Program
                 state.isTempLicense = false;
                 state.tempExpiresAt = 0;
                 state.tempKeyHash = "";
+                state.googleLinked = false;
                 activeTempKeyLabel = "";
                 state.guestMode = false;
                 try { localStorage.removeItem(UNLOCK_STORAGE_KEY); localStorage.removeItem(KEYHASH_KEY); } catch (e) {}
@@ -2376,6 +2396,7 @@ if (durum == "Aktif")
             const drawerPill = document.getElementById("drawer-license-pill");
             const drawerDesc = document.getElementById("drawer-license-desc");
             const drawerBtn = document.getElementById("drawer-activate-btn");
+            const googleLinkBtn = document.getElementById("link-license-google-btn");
             const nameBlock = document.getElementById("settings-name-block");
             const resetBlock = document.getElementById("settings-reset-block");
 
@@ -2394,6 +2415,7 @@ if (durum == "Aktif")
                 drawerDesc.textContent = "Deneme erişiminde yalnızca 1. haftanın 1. dersi, kod görevleri ve testleri açıktır.";
                 drawerBtn.classList.remove("hidden");
                 drawerBtn.textContent = "Tam Lisans Al";
+                googleLinkBtn.classList.add("hidden");
                 nameBlock.classList.add("hidden");
                 resetBlock.classList.add("hidden");
             } else if (state.authorized && state.isTempLicense) {
@@ -2413,6 +2435,7 @@ if (durum == "Aktif")
                 drawerDesc.textContent = `Sınıf geçici lisansıyla giriş yaptın. Kalan erişim süren: ${remH} saat ${remM} dakika. Süre dolduğunda anahtar devre dışı kalır.`;
                 drawerBtn.classList.remove("hidden");
                 drawerBtn.textContent = "Kalıcı Anahtar Gir";
+                googleLinkBtn.classList.add("hidden");
                 nameBlock.classList.remove("hidden");
                 resetBlock.classList.remove("hidden");
             } else if (state.authorized) {
@@ -2424,8 +2447,11 @@ if (durum == "Aktif")
 
                 drawerPill.className = "text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-400";
                 drawerPill.textContent = "Lisans Aktif";
-                drawerDesc.textContent = "Tek kullanımlık lisansın doğrulandı. Tüm ders notları, simülatörler ve testler sınırsız açık.";
+                drawerDesc.textContent = state.googleLinked
+                    ? "Lisansın doğrulandı ve Google hesabına bağlandı. Tüm ders notları, simülatörler ve testler sınırsız açık."
+                    : "Tek kullanımlık lisansın doğrulandı. Tüm ders notları, simülatörler ve testler sınırsız açık.";
                 drawerBtn.classList.add("hidden");
+                googleLinkBtn.classList.toggle("hidden", state.googleLinked);
                 nameBlock.classList.remove("hidden");
                 resetBlock.classList.remove("hidden");
             } else {
@@ -2442,6 +2468,7 @@ if (durum == "Aktif")
                 drawerPill.textContent = "Misafir Modu";
                 drawerDesc.textContent = "Şu an önizleme modundasın. Ders notlarını, kod pratiğini ve test sorularını açmak için lisans anahtarını gir.";
                 drawerBtn.classList.remove("hidden");
+                googleLinkBtn.classList.add("hidden");
                 nameBlock.classList.add("hidden");
                 resetBlock.classList.add("hidden");
             }
@@ -5304,6 +5331,33 @@ if (durum == "Aktif")
             return true;
         }
 
+        function updateLicenseStateFromApi(result) {
+            demoMode = result.isDemo === true;
+            state.demoMode = demoMode;
+            state.googleLinked = result.isGoogleLinked === true;
+            state.isTempLicense = result.isTemp === true;
+            state.tempExpiresAt = result.isTemp ? Number(result.expiresAt) || 0 : 0;
+            state.tempKeyHash = result.isTemp ? result.licenseHash : "";
+            activeTempKeyLabel = result.isTemp ? String(result.codeLabel || "") : "";
+
+            if (result.isTemp) {
+                try {
+                    localStorage.removeItem(KEYHASH_KEY);
+                } catch (error) {
+                    console.warn("Lisans önbelleği temizlenemedi:", error);
+                }
+                if (!state.usedTempKeyHashes.includes(result.licenseHash)) {
+                    state.usedTempKeyHashes.push(result.licenseHash);
+                }
+            } else {
+                try {
+                    localStorage.setItem(KEYHASH_KEY, result.licenseHash);
+                } catch (error) {
+                    console.warn("Lisans özeti kaydedilemedi:", error);
+                }
+            }
+        }
+
         function rejectStoredLicense(message, clearStoredLicense) {
             storedLicenseVerificationId++;
             stopLicenseWatch();
@@ -5318,6 +5372,7 @@ if (durum == "Aktif")
             activeTempKeyLabel = "";
             clearCourseContent();
             if (clearStoredLicense) {
+                state.googleLinked = false;
                 try {
                     localStorage.removeItem(UNLOCK_STORAGE_KEY);
                     localStorage.removeItem(KEYHASH_KEY);
@@ -5379,12 +5434,7 @@ if (durum == "Aktif")
                     return;
                 }
 
-                demoMode = result.isDemo === true;
-                state.demoMode = demoMode;
-                state.isTempLicense = result.isTemp === true;
-                state.tempExpiresAt = result.isTemp ? Number(result.expiresAt) || 0 : 0;
-                state.tempKeyHash = result.isTemp ? result.licenseHash : "";
-                activeTempKeyLabel = result.isTemp ? String(result.codeLabel || "") : "";
+                updateLicenseStateFromApi(result);
                 if (!applyCourseContent(result.content)) {
                     rejectStoredLicense("Ders içerikleri yüklenemedi.", false);
                     return;
@@ -6954,6 +7004,75 @@ if (durum == "Aktif")
                 });
             }
 
+            async function signInWithGoogleForLicense() {
+                const buttons = [
+                    document.getElementById("google-signin-btn"),
+                    document.getElementById("link-license-google-btn")
+                ].filter(Boolean);
+                buttons.forEach((button) => {
+                    button.disabled = true;
+                    button.setAttribute("aria-busy", "true");
+                });
+
+                try {
+                    if (!licenseAuth) {
+                        showToast("Google giriş servisi başlatılamadı.", true);
+                        return;
+                    }
+                    await licenseAuthReady;
+                    let user = licenseAuth.currentUser;
+                    if (!user) {
+                        const credential = await signInWithPopup(licenseAuth, new GoogleAuthProvider());
+                        user = credential.user;
+                    }
+                    if (!user) {
+                        showToast("Google hesabı doğrulanamadı.", true);
+                        return;
+                    }
+
+                    const result = await requestContentApi({
+                        accountLookup: true,
+                        deviceId: getDeviceId()
+                    });
+                    if (!result.ok) {
+                        if (result.status === 404) {
+                            showToast("Google ile giriş yapıldı. Bağlı lisans bulunamadı; lisans anahtarını girerek hesabına bağlayabilirsin.");
+                        } else {
+                            showToast(result.message || "Google hesabındaki lisans doğrulanamadı.", true);
+                        }
+                        return;
+                    }
+
+                    state.authorized = true;
+                    state.guestMode = false;
+                    storedLicenseVerificationId++;
+                    updateLicenseStateFromApi(result);
+                    if (!applyCourseContent(result.content)) {
+                        rejectStoredLicense("Google hesabındaki lisans içeriği yüklenemedi.", false);
+                        return;
+                    }
+                    licenseVerified = true;
+                    document.body.classList.remove("content-locked");
+                    keyModal.classList.add("hidden");
+                    keyModal.classList.remove("flex");
+                    saveState();
+                    watchLicense();
+                    syncUserName(state.userName);
+                    refreshAllViews();
+                    showToast("Lisansın Google hesabına bağlandı.");
+                    continueAfterEntry();
+                } catch (error) {
+                    if (error && error.code === "auth/popup-closed-by-user") return;
+                    console.error("Google lisans girişi başarısız:", error);
+                    showToast("Google ile giriş tamamlanamadı. Tekrar deneyin.", true);
+                } finally {
+                    buttons.forEach((button) => {
+                        button.disabled = false;
+                        button.removeAttribute("aria-busy");
+                    });
+                }
+            }
+
             window.addEventListener("resize", () => {
                 if (!tourOverlay.classList.contains("hidden")) positionTourTarget();
             }, { passive: true });
@@ -7175,6 +7294,8 @@ if (durum == "Aktif")
                 document.getElementById("settings-drawer").classList.add("translate-x-full");
                 openLicenseModal(true);
             });
+            document.getElementById("google-signin-btn").addEventListener("click", signInWithGoogleForLicense);
+            document.getElementById("link-license-google-btn").addEventListener("click", signInWithGoogleForLicense);
 
             // Güvenlik Anahtarı Formu
             const keyForm = document.getElementById("key-form");
@@ -7207,39 +7328,16 @@ if (durum == "Aktif")
                     return;
                 }
 
-                demoMode = res.isDemo === true;
-                state.demoMode = demoMode;
                 state.authorized = true;
                 state.guestMode = false;
                 storedLicenseVerificationId++;
                 licenseVerified = true;
+                updateLicenseStateFromApi(res);
                 if (!applyCourseContent(res.content)) {
                     rejectStoredLicense("Ders içerikleri yüklenemedi; lütfen daha sonra tekrar dene.", true);
                     keyErrorBox.textContent = "Lisans doğrulandı ancak ders içerikleri yüklenemedi.";
                     keyErrorBox.classList.remove("hidden");
                     return;
-                }
-                if (res.isDemo) {
-                    state.isTempLicense = false;
-                    state.tempExpiresAt = 0;
-                    state.tempKeyHash = "";
-                    activeTempKeyLabel = "";
-                    try { localStorage.setItem(KEYHASH_KEY, res.licenseHash); } catch (error) {}
-                } else if (res.isTemp) {
-                    state.isTempLicense = true;
-                    state.tempExpiresAt = res.expiresAt;
-                    state.tempKeyHash = res.licenseHash;
-                    activeTempKeyLabel = String(res.codeLabel || "");
-                    try { localStorage.removeItem(KEYHASH_KEY); } catch (error) {}
-                    if (!state.usedTempKeyHashes.includes(res.licenseHash)) {
-                        state.usedTempKeyHashes.push(res.licenseHash);
-                    }
-                } else {
-                    state.isTempLicense = false;
-                    state.tempExpiresAt = 0;
-                    state.tempKeyHash = "";
-                    activeTempKeyLabel = "";
-                    try { localStorage.setItem(KEYHASH_KEY, res.licenseHash); } catch (error) {}
                 }
                 saveState();
                 keyInput.value = "";
