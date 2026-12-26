@@ -2912,8 +2912,11 @@ if (durum == "Aktif")
             const dot = document.getElementById("nav-license-dot");
             const text = document.getElementById("nav-license-text");
             const guestBanner = document.getElementById("guest-banner");
+            const guestBannerCard = guestBanner.firstElementChild;
             const guestBannerTitle = document.getElementById("guest-banner-title");
             const guestBannerDescription = document.getElementById("guest-banner-description");
+            const guestBannerText = guestBannerTitle.parentElement;
+            const guestBannerIcon = guestBanner.querySelector("svg");
             const bannerActivateButton = document.getElementById("banner-activate-btn");
 
             const drawerPill = document.getElementById("drawer-license-pill");
@@ -2931,6 +2934,11 @@ if (durum == "Aktif")
                 guestBannerTitle.textContent = "Deneme Modundasın:";
                 guestBannerDescription.textContent = "Yalnızca 1. haftanın 1. dersi, kod görevleri ve testleri açık.";
                 guestBanner.classList.remove("hidden");
+                guestBannerCard.classList.replace("bg-amber-500/12", "bg-sky-500/12");
+                guestBannerCard.classList.replace("border-amber-400/30", "border-sky-400/30");
+                guestBannerText.classList.replace("text-amber-200", "text-sky-200");
+                guestBannerIcon.classList.replace("text-amber-400", "text-sky-400");
+                bannerActivateButton.classList.replace("bg-amber-400", "bg-sky-400");
                 bannerActivateButton.textContent = "Tam Lisans Al";
 
                 drawerPill.className = "text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/35 text-sky-300";
@@ -2984,6 +2992,11 @@ if (durum == "Aktif")
                 badge.title = "Lisans anahtarı girerek tüm notları açmak için tıkla";
                 guestBannerTitle.textContent = "Misafir Önizleme Modundasın:";
                 guestBannerDescription.textContent = "Site arayüzünü inceleyebilirsin ancak ders notları ve sorular kilitlidir.";
+                guestBannerCard.classList.replace("bg-sky-500/12", "bg-amber-500/12");
+                guestBannerCard.classList.replace("border-sky-400/30", "border-amber-400/30");
+                guestBannerText.classList.replace("text-sky-200", "text-amber-200");
+                guestBannerIcon.classList.replace("text-sky-400", "text-amber-400");
+                bannerActivateButton.classList.replace("bg-sky-400", "bg-amber-400");
                 bannerActivateButton.textContent = "Lisans Anahtarını Aktifleştir";
                 guestBanner.classList.remove("hidden");
 
