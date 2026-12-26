@@ -1820,7 +1820,6 @@ class Program
             completionSounds: false,
             homepageOrder: ["hero-section", "progress-dashboard", "favorites-section", "home-exam-countdown-card", "guide-section", "lessons-section", "practice-section", "quiz-section"],
             homepageHidden: [],
-            dismissedWeekWarnings: [],
             readNotifications: [],
             pack: "liquid",
             iosMode: "dark",
@@ -1916,7 +1915,6 @@ class Program
                 state.completionSounds = !!state.completionSounds;
                 state.googleLinked = state.googleLinked === true;
                 state.googleLinkPromptDismissed = state.googleLinkPromptDismissed === true;
-                if (!Array.isArray(state.dismissedWeekWarnings)) state.dismissedWeekWarnings = [];
                 if (!Array.isArray(state.readNotifications)) state.readNotifications = [];
                 if (!["dark", "light"].includes(state.jellykitMode)) state.jellykitMode = "dark";
                 if (!["dark", "light"].includes(state.liquidMode)) state.liquidMode = "dark";
@@ -3777,79 +3775,7 @@ if (durum == "Aktif")
             updateIosStatusAndIsland();
         }
 
-        function renderTuesdayReminder() {
-            const banner = document.getElementById("tuesday-reminder-banner");
-            if (!banner) return;
-
-            // Sadece lisanslı öğrencilerde çalışır
-            if (!state.authorized) {
-                banner.classList.add("hidden");
-                return;
-            }
-
-            // Haftanın günü kontrolü: 0 = Pazar (2 gün kaldı), 1 = Pazartesi (1 gün kaldı)
-            const day = new Date().getDay();
-            if (day !== 0 && day !== 1) {
-                banner.classList.add("hidden");
-                return;
-            }
-
-            const lessons = getVisibleLessons();
-            const weekProgress = getWeekProgress();
-            const tasks = getPracticeTasks(state.userName);
-            const quizQuestions = getQuizQuestions();
-            const firstMissingLesson = lessons.find(l => !l.extra && !state.completedLessons.includes(l.id));
-            const missingLessonsCount = lessons.filter(l => !l.extra && !state.completedLessons.includes(l.id)).length;
-            const missingTasksCount = tasks.filter((_, idx) => !weekProgress.completedTasks.includes(idx)).length;
-            const missingQuizCount = quizQuestions.filter(q => weekProgress.quizAnswers[q.id] === undefined).length;
-
-            // Her şey tamamlandıysa bildirimi tamamen gizle
-            if (missingLessonsCount === 0 && missingTasksCount === 0 && missingQuizCount === 0) {
-                banner.classList.add("hidden");
-                return;
-            }
-
-            const daysLeft = day === 0 ? 2 : 1;
-            const studentName = (state.userName || "Öğrenci").trim();
-
-            document.getElementById("tuesday-countdown-pill").innerHTML =
-                `<span class="w-1.5 h-1.5 rounded-full bg-rose-400 animate-ping"></span>${daysLeft === 2 ? "Salı Dersine 2 Gün Kaldı!" : "Salı Dersine Son 1 Gün!"}`;
-
-            document.getElementById("tuesday-reminder-title").textContent =
-                `${studentName}, yeni ders öncesi tamamlaman gereken eksikler var!`;
-
-            const missingParts = [];
-            if (missingLessonsCount > 0) missingParts.push(`${missingLessonsCount} ders konusu`);
-            if (missingTasksCount > 0) missingParts.push(`${missingTasksCount} kod pratiği`);
-            if (missingQuizCount > 0) missingParts.push(`${missingQuizCount} test sorusu`);
-
-            document.getElementById("tuesday-reminder-desc").textContent =
-                `Yeni haftanın dersi eklenmeden önce ${missingParts.join(", ")} seni bekliyor. Hepsini bitirdiğinde bu uyarı otomatik kapanır.`;
-
-            const chips = [];
-            if (missingLessonsCount > 0) {
-                chips.push(`<button type="button" data-jump="lessons-section" data-lesson="${escapeHtml(firstMissingLesson.id)}" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-xs font-semibold transition cursor-pointer">📘 ${missingLessonsCount} Ders Eksik →</button>`);
-            }
-            if (missingTasksCount > 0) {
-                chips.push(`<button type="button" data-jump="practice-section" class="px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 text-xs font-semibold transition cursor-pointer">💻 ${missingTasksCount} Pratik Eksik →</button>`);
-            }
-            if (missingQuizCount > 0) {
-                chips.push(`<button type="button" data-jump="quiz-section" class="px-3.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 text-xs font-semibold transition cursor-pointer">📝 ${missingQuizCount} Test Sorusu →</button>`);
-            }
-
-            const chipsHost = document.getElementById("tuesday-missing-chips");
-            chipsHost.innerHTML = chips.join("");
-            chipsHost.querySelectorAll("[data-jump]").forEach(btn => {
-                btn.addEventListener("click", () => {
-                    if (btn.dataset.lesson && goToLesson(btn.dataset.lesson)) return;
-                    switchPageView("home", btn.dataset.jump);
-                });
-            });
-
-            banner.classList.remove("hidden");
-        }
         function updateProgressUI() {
-            renderTuesdayReminder();
             const allLessons = getLessons(state.userName);
             const countableLessons = allLessons.filter(lesson => !lesson.extra);
             const total = countableLessons.length;
@@ -3970,7 +3896,6 @@ if (durum == "Aktif")
             document.getElementById("practice-hint-box").classList.add("hidden");
             document.getElementById("practice-hint-text").textContent = task.hint;
             document.getElementById("practice-feedback").classList.add("hidden");
-            renderTuesdayReminder();
         }
 
 
@@ -4828,70 +4753,6 @@ if (durum == "Aktif")
             });
         }
 
-        let activeWarningWeekId = null;
-        let activeWarningFirstLessonId = null;
-
-        function checkAndShowWeekWarning(forceDemo = false) {
-            if (demoMode) return;
-            if (!state.authorized && !forceDemo) return;
-            if (!state.popupsEnabled && !forceDemo) return;
-
-            const lessons = getLessons(state.userName);
-            let latestWeek = PUBLISHED_WEEKS[PUBLISHED_WEEKS.length - 1];
-            let missingLessons = [];
-
-            if (forceDemo) {
-                latestWeek = { id: "demo-w3", label: "3. Hafta" };
-                missingLessons = lessons.filter(l => !l.extra && !state.completedLessons.includes(l.id));
-                if (missingLessons.length === 0) missingLessons = lessons.slice(0, 2);
-            } else {
-                if (PUBLISHED_WEEKS.length < 2) return;
-                if (state.dismissedWeekWarnings.includes(latestWeek.id)) return;
-
-                const previousWeekIds = new Set(PUBLISHED_WEEKS.slice(0, -1).map(w => w.id));
-                missingLessons = lessons.filter(l => !l.extra && previousWeekIds.has(l.weekId) && !state.completedLessons.includes(l.id));
-                if (missingLessons.length === 0) return;
-            }
-
-            activeWarningWeekId = forceDemo ? null : latestWeek.id;
-            activeWarningFirstLessonId = forceDemo ? null : ((missingLessons[0] && missingLessons[0].id) || null);
-            const modal = document.getElementById("week-warning-modal");
-            const checkbox = document.getElementById("week-warning-dont-show");
-            checkbox.checked = false;
-
-            document.getElementById("week-warning-badge").textContent = `${latestWeek.label} Yayında${forceDemo ? " (Önizleme)" : ""}`;
-            document.getElementById("week-warning-title").textContent = `Önceki Haftalarda Eksik Konuların Var!`;
-            document.getElementById("week-warning-desc").innerHTML = `
-                Siteye <strong class="t-primary">${escapeHtml(latestWeek.label)}</strong> ders notları eklendi ancak önceki haftalardan henüz tamamlamadığın konular görünüyor. Yeni konulara geçmeden önce eksiklerini tamamlaman önerilir.
-            `;
-            document.getElementById("week-warning-count").textContent = `${missingLessons.length} eksik konu`;
-            document.getElementById("week-warning-list").innerHTML = missingLessons
-                .map(l => `<li><span class="font-mono text-amber-300">${l.order}</span> — ${escapeHtml(l.title)}</li>`)
-                .join("");
-
-            modal.classList.remove("hidden");
-            modal.classList.add("flex");
-        }
-
-        function closeWeekWarningModal(goToLessons = false) {
-            const modal = document.getElementById("week-warning-modal");
-            const dontShow = document.getElementById("week-warning-dont-show").checked;
-
-            if (dontShow && activeWarningWeekId && !state.dismissedWeekWarnings.includes(activeWarningWeekId)) {
-                state.dismissedWeekWarnings.push(activeWarningWeekId);
-                saveState();
-                showToast("Bu haftaki uyarı kapatıldı. Yeni hafta eklendiğinde tekrar hatırlatılacak.");
-            }
-
-            modal.classList.add("hidden");
-            modal.classList.remove("flex");
-
-            if (goToLessons) {
-                if (activeWarningFirstLessonId && goToLesson(activeWarningFirstLessonId)) return;
-                switchPageView("home", "lessons-section");
-            }
-        }
-
         // ---------------------------------------------------------------------
         // 14. İMLEÇ TAKİBİ, SPOTLIGHT VE HAFİF 3D EĞİM EFEKTLERİ
         // ---------------------------------------------------------------------
@@ -5504,7 +5365,6 @@ if (durum == "Aktif")
                 }]
                 : ALL_WEEKS.filter((week) => week.published);
         }
-        let weeksLoaded = false;
         let CLOUD_LESSONS = [];
 
         function getLessons(userName) {
@@ -6231,8 +6091,6 @@ if (durum == "Aktif")
                 syncPublishedWeeks();
                 renderWeekTabs(); renderLessons(); renderPracticeTask(0); renderQuiz(); updateProgressUI();
                 if (adminOpen) renderAdminWeeks();
-                if (weeksLoaded) checkAndShowWeekWarning(false);
-                weeksLoaded = true;
             }, () => {});
 
             watchLicense();
@@ -7092,7 +6950,7 @@ if (durum == "Aktif")
             if (!layer) return { open() {}, maybe() {} };
             const card = document.getElementById("lg17-card");
             const tilt = document.getElementById("lg17-tilt");
-            const BUSY = ["key-modal", "welcome-modal", "onboarding-modal", "tour-overlay", "week-warning-modal", "screen-announcement-layer"];
+            const BUSY = ["key-modal", "welcome-modal", "onboarding-modal", "tour-overlay", "screen-announcement-layer"];
             let unmount = null, opened = false, lastFocus = null, applying = false;
             let selectedColor = normalizeLiquidAccent(state.liquidAccent);
             const colorNames = { "#3291ff": "mavi", "#22d3ee": "turkuaz", "#34d399": "yeşil", "#a78bfa": "mor", "#f472b6": "pembe", "#fb923c": "turuncu", "#ef4444": "kırmızı", "#eab308": "sarı", "#6366f1": "indigo" };
@@ -7553,7 +7411,6 @@ if (durum == "Aktif")
                 }
                 maybeStartOnboarding(() => {
                     if (state.authorized) {
-                        setTimeout(() => checkAndShowWeekWarning(false), 600);
                         setTimeout(showNextScreenAnnouncement, 1200);
                         setTimeout(maybeShowGoogleLinkPrompt, 1800);
                     }
@@ -7824,11 +7681,6 @@ if (durum == "Aktif")
                 renderNotifications();
                 showToast("Tüm bildirimler okundu olarak işaretlendi.");
             });
-
-            // Eksik Hafta Uyarı Penceresi Butonları
-            document.getElementById("week-warning-close-x").addEventListener("click", () => closeWeekWarningModal(false));
-            document.getElementById("week-warning-later-btn").addEventListener("click", () => closeWeekWarningModal(false));
-            document.getElementById("week-warning-go-btn").addEventListener("click", () => closeWeekWarningModal(true));
 
             // Misafir Girişi & Kapatma Butonları
             document.getElementById("guest-login-btn").addEventListener("click", () => {

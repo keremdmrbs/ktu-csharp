@@ -813,7 +813,7 @@ html[data-pack="liquid"] header.nav-pill #notif-btn-label { display:inline-flex 
                article, aside, section, nav, header, footer,
                #settings-drawer, #prefs-popover, #notif-popover, #notes-panel,
                #timer-expanded-popover, #key-card, #drawer-license-card,
-               #week-warning-modal > div, #welcome-modal > div) {
+               #welcome-modal > div) {
             border: 0 !important;
             border-color: transparent !important;
         }
@@ -1198,23 +1198,6 @@ html[data-pack="liquid"] header.nav-pill #notif-btn-label { display:inline-flex 
         html[data-pack="jellykit"] .tok-fn { color:#c4a2ee !important; }
         html[data-pack="jellykit"] .tok-com { color:#8a8272 !important; }
 
-        /* ---------- Vurgulu bilgi şeritleri: sitedeki kahverengi "Drop anything" kartı gibi ---------- */
-        html[data-pack="jellykit"] #tuesday-reminder-banner {
-            color:var(--jk-text) !important; padding:20px 22px !important;
-            background:var(--jk-drop) !important; border:1px solid var(--jk-drop-line) !important;
-            border-radius:20px !important; box-shadow:none !important;
-        }
-        html[data-pack="jellykit"] #tuesday-reminder-title { color:var(--jk-text) !important; font-weight:800 !important; letter-spacing:-.03em; }
-        html[data-pack="jellykit"] #tuesday-reminder-desc { color:var(--jk-secondary) !important; }
-        html[data-pack="jellykit"] #tuesday-countdown-pill {
-            color:var(--jk-gold-ink) !important; background:var(--jk-gold) !important; border:0 !important;
-            border-radius:8px !important; padding:5px 10px !important;
-        }
-        html[data-pack="jellykit"] #tuesday-countdown-pill .bg-rose-400 { background:var(--jk-gold-ink) !important; }
-        html[data-pack="jellykit"] #tuesday-missing-chips button {
-            color:var(--jk-text) !important; background:var(--jk-surface) !important;
-            border:1px solid var(--jk-drop-line) !important; border-radius:999px !important; box-shadow:none !important;
-        }
         html[data-pack="jellykit"] #live-banner {
             color:var(--jk-text) !important; background:var(--jk-surface) !important;
             border:1px solid var(--jk-line) !important; border-radius:16px !important; box-shadow:none !important;
@@ -1235,7 +1218,6 @@ html[data-pack="liquid"] header.nav-pill #notif-btn-label { display:inline-flex 
         html[data-pack="jellykit"] #notes-panel,
         html[data-pack="jellykit"] #timer-expanded-popover,
         html[data-pack="jellykit"] #toast-box > div,
-        html[data-pack="jellykit"] #week-warning-modal > div,
         html[data-pack="jellykit"] #welcome-modal > div {
             color:var(--jk-text) !important; background:var(--jk-surface) !important;
             border:1px solid var(--jk-line) !important; border-radius:18px !important;
@@ -1546,7 +1528,6 @@ html[data-pack="liquid"] #home-page-view > section > *, html[data-pack="liquid"]
 html[data-pack="liquid"] #study-page-view > :is(div:nth-child(2),#study-week-chips) { padding-block:1rem !important; justify-content:center; }
 html[data-pack="liquid"] #home-page-view h2, html[data-pack="liquid"] #exam-page-view h1, html[data-pack="liquid"] #study-page-view h1, html[data-pack="liquid"] #prep-page-view h1 { font-size:clamp(1.9rem,4vw,3rem) !important; line-height:1.1 !important; }
 html[data-pack="liquid"] #home-page-view .uppercase.accent-text, html[data-pack="liquid"] #exam-page-view .uppercase.accent-text, html[data-pack="liquid"] #study-page-view .uppercase.accent-text, html[data-pack="liquid"] #prep-page-view .uppercase.accent-text { font-family:var(--lg-mono) !important; color:var(--lg-mfg) !important; text-transform:none !important; letter-spacing:0 !important; font-weight:400 !important; }
-html[data-pack="liquid"] #tuesday-reminder-banner { box-shadow:none !important; }
 
 /* Haftalık ilerleme: karşılama yukarıdaki ilk ekrana taşındı */
 html[data-pack="liquid"] #hero-section > div:first-child { flex-direction:column !important; align-items:center !important; }
@@ -1644,7 +1625,7 @@ html[data-pack="liquid"] .tok-kw { color:var(--lg-kw) !important; } html[data-pa
 html[data-pack="liquid"] .tok-type { color:var(--lg-type) !important; } html[data-pack="liquid"] .tok-fn { color:var(--lg-fnc) !important; } html[data-pack="liquid"] .tok-com { color:var(--lg-com) !important; }
 
 /* ---------- Açılır paneller ---------- */
-html[data-pack="liquid"] :is(#settings-drawer,#prefs-popover,#notif-popover,#notes-panel,#timer-expanded-popover,#toast-box > div,#week-warning-modal > div,#welcome-modal > div) {
+html[data-pack="liquid"] :is(#settings-drawer,#prefs-popover,#notif-popover,#notes-panel,#timer-expanded-popover,#toast-box > div,#welcome-modal > div) {
   background:var(--lg-pop) !important; color:var(--lg-fg); border:1px solid var(--lg-border) !important; border-radius:18px !important; box-shadow:0 16px 48px -12px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.05) !important; }
 html[data-pack="liquid"] #settings-drawer { border-radius:0 !important; border-width:0 0 0 1px !important; }
 html[data-pack="liquid"] #notes-fab { border-radius:999px !important; background:color-mix(in srgb,var(--lg-surface) 70%,transparent) !important; -webkit-backdrop-filter:blur(16px) saturate(160%) !important; backdrop-filter:blur(16px) saturate(160%) !important; }
@@ -1739,38 +1720,35 @@ html[data-pack="liquid"].lg-turning::view-transition-old(root), html[data-pack="
 @keyframes lg-sweepline { from { background-position:0 0; } to { background-position:200% 0; } }
 
 /* Tüm tam ekran pencereler: perde + akan ışık + ızgara */
-html[data-pack="liquid"] :is(#key-modal,#welcome-modal,#onboarding-modal,#week-warning-modal,#screen-announcement-layer) {
+html[data-pack="liquid"] :is(#key-modal,#welcome-modal,#onboarding-modal,#screen-announcement-layer) {
   background:radial-gradient(60rem 40rem at 18% 8%,rgba(var(--lg-brand-rgb),.2),transparent 60%),radial-gradient(52rem 38rem at 88% 92%,rgba(150,110,255,.18),transparent 60%),color-mix(in srgb,var(--lg-bg) 80%,transparent) !important;
   -webkit-backdrop-filter:blur(24px) saturate(150%) !important; backdrop-filter:blur(24px) saturate(150%) !important; animation:lg-fade .55s ease both; overflow:hidden; }
-html[data-pack="liquid"] :is(#key-modal,#welcome-modal,#onboarding-modal,#week-warning-modal,#screen-announcement-layer)::before {
+html[data-pack="liquid"] :is(#key-modal,#welcome-modal,#onboarding-modal,#screen-announcement-layer)::before {
   content:""; position:absolute; width:46vmax; height:46vmax; left:-12vmax; top:-14vmax; border-radius:50%; pointer-events:none;
   background:radial-gradient(circle,rgba(var(--lg-brand-rgb),.34),transparent 65%); filter:blur(40px); animation:lg-orb1 14s ease-in-out infinite; }
-html[data-pack="liquid"] :is(#key-modal,#welcome-modal,#onboarding-modal,#week-warning-modal,#screen-announcement-layer)::after {
+html[data-pack="liquid"] :is(#key-modal,#welcome-modal,#onboarding-modal,#screen-announcement-layer)::after {
   content:""; position:absolute; inset:0; pointer-events:none; opacity:.55;
   background:linear-gradient(var(--lg-rail) 1px,transparent 1px) 0 0/56px 56px,linear-gradient(90deg,var(--lg-rail) 1px,transparent 1px) 0 0/56px 56px;
   -webkit-mask-image:radial-gradient(ellipse at center,#000 0,transparent 72%); mask-image:radial-gradient(ellipse at center,#000 0,transparent 72%); }
 
 /* Kartlar: yaylanarak açılır, kenarında dönen ışık */
-html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card,#week-warning-modal>div,#screen-announcement-card) {
+html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card,#screen-announcement-card) {
   position:relative; z-index:1; background:color-mix(in srgb,var(--lg-pop) 84%,transparent) !important; border:1px solid var(--lg-border) !important; border-radius:30px !important;
   box-shadow:0 50px 140px -40px rgba(var(--lg-brand-rgb),.4),0 0 0 1px rgba(255,255,255,.03) inset !important; -webkit-backdrop-filter:blur(30px) saturate(160%); backdrop-filter:blur(30px) saturate(160%);
   animation:lg-pop 1s cubic-bezier(.16,1,.3,1) both !important; color:var(--lg-fg); }
-html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card,#week-warning-modal>div,#screen-announcement-card)::before {
+html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card,#screen-announcement-card)::before {
   content:""; position:absolute; inset:-1px; padding:1px; border-radius:inherit; pointer-events:none; z-index:2;
   background:conic-gradient(from var(--lg-a),transparent 0 58%,rgba(var(--lg-brand-rgb),.0) 58%,var(--lg-brand) 78%,var(--lg-brand) 90%,transparent 100%);
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0); animation:lg-spin 5.5s linear infinite; }
-html[data-pack="liquid"] #week-warning-modal>div { box-shadow:0 50px 140px -40px rgba(255,170,50,.28) !important; }
-html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#week-warning-modal>div,#screen-announcement-card) h1,
-html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#week-warning-modal>div,#onboarding-modal) h2 { font-size:clamp(1.7rem,4.5vw,2.3rem) !important; line-height:1.1 !important; }
-html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card>section,#week-warning-modal>div,#screen-announcement-card)>*:nth-child(1) { animation:lg-rise .85s var(--lg-out) both; animation-delay:0.235s; }
-html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card>section,#week-warning-modal>div,#screen-announcement-card)>*:nth-child(2) { animation:lg-rise .85s var(--lg-out) both; animation-delay:0.310s; }
-html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card>section,#week-warning-modal>div,#screen-announcement-card)>*:nth-child(3) { animation:lg-rise .85s var(--lg-out) both; animation-delay:0.385s; }
-html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card>section,#week-warning-modal>div,#screen-announcement-card)>*:nth-child(4) { animation:lg-rise .85s var(--lg-out) both; animation-delay:0.460s; }
-html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card>section,#week-warning-modal>div,#screen-announcement-card)>*:nth-child(5) { animation:lg-rise .85s var(--lg-out) both; animation-delay:0.535s; }
-html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card>section,#week-warning-modal>div,#screen-announcement-card)>*:nth-child(6) { animation:lg-rise .85s var(--lg-out) both; animation-delay:0.610s; }
-html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card>section,#week-warning-modal>div,#screen-announcement-card)>*:nth-child(7) { animation:lg-rise .85s var(--lg-out) both; animation-delay:0.685s; }
-html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card>section,#week-warning-modal>div,#screen-announcement-card)>*:nth-child(8) { animation:lg-rise .85s var(--lg-out) both; animation-delay:0.760s; }
-html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card>section,#week-warning-modal>div,#screen-announcement-card)>*:nth-child(9) { animation:lg-rise .85s var(--lg-out) both; animation-delay:0.835s; }
+html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card>section,#screen-announcement-card)>*:nth-child(1) { animation:lg-rise .85s var(--lg-out) both; animation-delay:0.235s; }
+html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card>section,#screen-announcement-card)>*:nth-child(2) { animation:lg-rise .85s var(--lg-out) both; animation-delay:0.310s; }
+html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card>section,#screen-announcement-card)>*:nth-child(3) { animation:lg-rise .85s var(--lg-out) both; animation-delay:0.385s; }
+html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card>section,#screen-announcement-card)>*:nth-child(4) { animation:lg-rise .85s var(--lg-out) both; animation-delay:0.460s; }
+html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card>section,#screen-announcement-card)>*:nth-child(5) { animation:lg-rise .85s var(--lg-out) both; animation-delay:0.535s; }
+html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card>section,#screen-announcement-card)>*:nth-child(6) { animation:lg-rise .85s var(--lg-out) both; animation-delay:0.610s; }
+html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card>section,#screen-announcement-card)>*:nth-child(7) { animation:lg-rise .85s var(--lg-out) both; animation-delay:0.685s; }
+html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card>section,#screen-announcement-card)>*:nth-child(8) { animation:lg-rise .85s var(--lg-out) both; animation-delay:0.760s; }
+html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card>section,#screen-announcement-card)>*:nth-child(9) { animation:lg-rise .85s var(--lg-out) both; animation-delay:0.835s; }
 
 /* Simgeler süzülür, düğmeler ışıldar, alanlar parlar */
 html[data-pack="liquid"] :is(#key-card,#welcome-modal>div)>*:first-child :is(.w-12) { animation:lg-float 3.6s ease-in-out infinite; box-shadow:0 0 0 1px var(--lg-border-2),0 10px 40px -8px rgba(var(--lg-brand-rgb),.7); border-radius:18px; }
@@ -1799,8 +1777,8 @@ html[data-pack="liquid"] #tour-tip button { border-radius:999px !important; }
 html[data-pack="liquid"] #tour-count { color:var(--lg-brand); font-family:var(--lg-mono); }
 
 /* Bildirim kartları ve pencere içi her şey cam */
-html[data-pack="liquid"] :is(#week-warning-modal,#screen-announcement-layer) :is([class*="rounded-2xl"]) { border-radius:20px; }
-html[data-pack="liquid"] #week-warning-modal button:not(#week-warning-close-x), html[data-pack="liquid"] #screen-announcement-layer :is(a,button):not(#screen-announcement-close) { border-radius:999px !important; }
+html[data-pack="liquid"] #screen-announcement-layer :is([class*="rounded-2xl"]) { border-radius:20px; }
+html[data-pack="liquid"] #screen-announcement-layer :is(a,button):not(#screen-announcement-close) { border-radius:999px !important; }
 html[data-pack="liquid"] #screen-announcement-layer { z-index:182; }
 
 /* ---------- Sayfa hareketleri ---------- */
@@ -1836,11 +1814,11 @@ html[data-pack="liquid"] #lg-side button:hover { padding-left:1rem; }
   }
 }
 @media (prefers-reduced-motion:reduce) {
-  html[data-pack="liquid"] :is(#key-modal,#welcome-modal,#onboarding-modal,#week-warning-modal,#screen-announcement-layer,#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card,#week-warning-modal>div,#screen-announcement-card)::before,
-  html[data-pack="liquid"] :is(#key-modal,#welcome-modal,#onboarding-modal,#week-warning-modal,#screen-announcement-layer)::after,
+  html[data-pack="liquid"] :is(#key-modal,#welcome-modal,#onboarding-modal,#screen-announcement-layer,#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card,#screen-announcement-card)::before,
+  html[data-pack="liquid"] :is(#key-modal,#welcome-modal,#onboarding-modal,#screen-announcement-layer)::after,
   html[data-pack="liquid"] .lg-hero::after, html[data-pack="liquid"] .accent-btn::after, html[data-pack="liquid"] .ready-mark::after { animation:none !important; }
-  html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card,#week-warning-modal>div,#screen-announcement-card) { animation:none !important; }
-  html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card>section,#week-warning-modal>div,#screen-announcement-card)>* { animation:none !important; }
+  html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card,#screen-announcement-card) { animation:none !important; }
+  html[data-pack="liquid"] :is(#key-card,#welcome-modal>div,#onboarding-modal>.onboarding-card>section,#screen-announcement-card)>* { animation:none !important; }
   html[data-pack="liquid"] #lg-h1 { animation:none; } html[data-pack="liquid"] #progress-bar-fill, html[data-pack="liquid"] #dashboard-progress-fill { animation:none; }
 }
 
