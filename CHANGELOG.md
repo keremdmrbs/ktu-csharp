@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/keremdmrbs/ktu-csharp/compare/v1.0.0...v1.0.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* add rate limit and cache for demo key ([846491e](https://github.com/keremdmrbs/ktu-csharp/commit/846491ed18b217305cdd181cf808a5cc3b908f4a))
+
 ## 1.0.0 (2026-12-26)
 
 
