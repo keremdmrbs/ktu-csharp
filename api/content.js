@@ -1,10 +1,8 @@
-"use strict";
-
-const crypto = require("crypto");
-const net = require("net");
-const { getAuth } = require("firebase-admin/auth");
-const { cert, getApps, initializeApp } = require("firebase-admin/app");
-const { FieldValue, Timestamp, getFirestore } = require("firebase-admin/firestore");
+import crypto from "node:crypto";
+import net from "node:net";
+import { getAuth } from "firebase-admin/auth";
+import { cert, getApps, initializeApp } from "firebase-admin/app";
+import { FieldValue, Timestamp, getFirestore } from "firebase-admin/firestore";
 
 const FAILED_ATTEMPTS_PER_MINUTE = 3;
 const TOTAL_FAILURES_BEFORE_BAN = 15;
@@ -514,7 +512,7 @@ async function getCachedDemoContent(db) {
     return content;
 }
 
-module.exports = async function contentHandler(req, res) {
+export default async function contentHandler(req, res) {
     res.setHeader("Cache-Control", "no-store");
     const body = req.method === "POST" ? parseBody(req) : null;
     const hasLicenseKey = !!(body && Object.prototype.hasOwnProperty.call(body, "licenseKey"));
