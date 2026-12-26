@@ -5,8 +5,8 @@ import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { FieldValue, Timestamp, getFirestore } from "firebase-admin/firestore";
 import { getValidKeyHashes } from "./license-utils.js";
 
-const FAILED_ATTEMPTS_PER_MINUTE = 3;
-const TOTAL_FAILURES_BEFORE_BAN = 15;
+const FAILED_ATTEMPTS_PER_MINUTE = 10;
+const TOTAL_FAILURES_BEFORE_BAN = 50;
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const FAILED_ATTEMPTS_WINDOW_MS = 24 * 60 * 60 * 1000;
 const BAN_DURATION_MS = 24 * 60 * 60 * 1000;
@@ -121,55 +121,33 @@ function getBanExpiry(data, now) {
     return 0;
 }
 
-async function isIpBanned(db, ipHash) {
-    const ref = db.collection("rate_limits").doc(ipHash);
-    return db.runTransaction(async (transaction) => {
-        const snapshot = await transaction.get(ref);
-        if (!snapshot.exists) return false;
-
-        const data = snapshot.data();
-        const now = Date.now();
-        const bannedUntil = getBanExpiry(data, now);
-        if (bannedUntil > now) {
-            if (!timestampToMillis(data.bannedUntil)) {
-                transaction.set(ref, {
-                    banned: true,
-                    bannedUntil: Timestamp.fromMillis(bannedUntil)
-                }, { merge: true });
-            }
-            return true;
-        }
-
-        if (data.banned === true || data.bannedUntil != null) {
-            transaction.set(ref, {
-                banned: false,
-                bannedUntil: null,
-                failedAttempts: 0,
-                failureWindowStartedAt: now,
-                ipAddress: null,
-                updatedAt: FieldValue.serverTimestamp()
-            }, { merge: true });
-        }
-        return false;
-    });
+function getAttemptTimestamp(attempt) {
+    if (Number.isFinite(attempt)) return attempt;
+    return isRecord(attempt) && Number.isFinite(attempt.at) ? attempt.at : 0;
 }
 
-async function checkRateLimitAttempt(db, ipHash) {
+async function reserveKeyAttempt(db, ipHash) {
     const ref = db.collection("rate_limits").doc(ipHash);
     return db.runTransaction(async (transaction) => {
         const snapshot = await transaction.get(ref);
         const data = snapshot.exists ? snapshot.data() : {};
         const now = Date.now();
         const banExpiry = getBanExpiry(data, now);
+        if (banExpiry > now) return { banned: true, bannedUntil: banExpiry };
+
         const expiredBan = (data.banned === true || data.bannedUntil != null) && banExpiry <= now;
         const previousAttempts = Array.isArray(data.recentAttempts)
             ? data.recentAttempts
             : Array.isArray(data.recentFailures) ? data.recentFailures : [];
         const recentAttempts = (expiredBan ? [] : previousAttempts)
-            .filter((timestamp) => Number.isFinite(timestamp) && timestamp > now - RATE_LIMIT_WINDOW_MS && timestamp <= now);
+            .filter((attempt) => {
+                const timestamp = getAttemptTimestamp(attempt);
+                return timestamp > now - RATE_LIMIT_WINDOW_MS && timestamp <= now;
+            });
         if (recentAttempts.length >= FAILED_ATTEMPTS_PER_MINUTE) return { rateLimited: true };
 
-        recentAttempts.push(now);
+        const reservationId = crypto.randomUUID();
+        recentAttempts.push({ id: reservationId, at: now });
         const failureWindowStart = Number(data.failureWindowStartedAt);
         const resetFailureWindow = expiredBan || !Number.isFinite(failureWindowStart) ||
             failureWindowStart <= now - FAILED_ATTEMPTS_WINDOW_MS;
@@ -179,27 +157,43 @@ async function checkRateLimitAttempt(db, ipHash) {
             failureWindowStartedAt: resetFailureWindow ? now : failureWindowStart,
             updatedAt: FieldValue.serverTimestamp()
         };
-        if (banExpiry > now && !timestampToMillis(data.bannedUntil)) {
-            update.bannedUntil = Timestamp.fromMillis(banExpiry);
-        }
         if (expiredBan) {
             update.banned = false;
             update.bannedUntil = null;
             update.ipAddress = null;
         }
         transaction.set(ref, update, { merge: true });
-        return { allowed: true };
+        return { allowed: true, reservationId };
     });
 }
 
-async function recordFailedAttempt(db, ipHash, ipAddress, exemptBan) {
+async function releaseKeyAttempt(db, ipHash, reservationId) {
+    const ref = db.collection("rate_limits").doc(ipHash);
+    await db.runTransaction(async (transaction) => {
+        const snapshot = await transaction.get(ref);
+        if (!snapshot.exists) return;
+        const data = snapshot.data();
+        const attempts = Array.isArray(data.recentAttempts) ? data.recentAttempts : [];
+        const remainingAttempts = attempts.filter((attempt) =>
+            !(isRecord(attempt) && attempt.id === reservationId)
+        );
+        if (remainingAttempts.length !== attempts.length) {
+            transaction.set(ref, {
+                recentAttempts: remainingAttempts,
+                updatedAt: FieldValue.serverTimestamp()
+            }, { merge: true });
+        }
+    });
+}
+
+async function recordFailedAttempt(db, ipHash, ipAddress) {
     const ref = db.collection("rate_limits").doc(ipHash);
     return db.runTransaction(async (transaction) => {
         const snapshot = await transaction.get(ref);
         const data = snapshot.exists ? snapshot.data() : {};
         const now = Date.now();
         const bannedUntil = getBanExpiry(data, now);
-        if (bannedUntil > now) return exemptBan ? { banned: false } : { banned: true, bannedUntil };
+        if (bannedUntil > now) return { banned: true, bannedUntil };
 
         const failureWindowStart = Number(data.failureWindowStartedAt);
         const resetFailureWindow = !Number.isFinite(failureWindowStart) ||
@@ -219,25 +213,12 @@ async function recordFailedAttempt(db, ipHash, ipAddress, exemptBan) {
     });
 }
 
-async function rejectFailedAttempt(db, ipHash, ipAddress, res, exemptBan) {
-    const outcome = await recordFailedAttempt(db, ipHash, ipAddress, exemptBan);
+async function rejectFailedKeyAttempt(db, ipHash, ipAddress, res) {
+    const outcome = await recordFailedAttempt(db, ipHash, ipAddress);
     if (outcome.banned) {
         return res.status(403).json({ error: BANNED_MESSAGE, bannedUntil: outcome.bannedUntil });
     }
     return res.status(401).json({ error: "Lisans doğrulanamadı." });
-}
-
-async function clearFailedAttempts(db, ipHash) {
-    const ref = db.collection("rate_limits").doc(ipHash);
-    await db.runTransaction(async (transaction) => {
-        const snapshot = await transaction.get(ref);
-        if (!snapshot.exists) return;
-        transaction.set(ref, {
-            failedAttempts: 0,
-            failureWindowStartedAt: Date.now(),
-            updatedAt: FieldValue.serverTimestamp()
-        }, { merge: true });
-    });
 }
 
 function isRecord(value) {
@@ -559,31 +540,54 @@ export default async function contentHandler(req, res) {
 
     const hasLicenseKey = !!(body && Object.prototype.hasOwnProperty.call(body, "licenseKey"));
     const hasLicenseHash = !!(body && Object.prototype.hasOwnProperty.call(body, "licenseHash"));
+    const candidateDeviceId = body && typeof body.deviceId === "string" ? body.deviceId : "";
+    let clientIp = "";
+    let ipHash = "";
+    let reservationId = "";
+    let db;
+    try {
+        db = getDatabase();
+        if (hasLicenseKey) {
+            clientIp = getClientIp(req);
+            if (!clientIp) {
+                return res.status(500).json({ error: "İstemci IP adresi belirlenemedi." });
+            }
+            ipHash = sha256(clientIp);
+            const reservation = await reserveKeyAttempt(db, ipHash);
+            if (reservation.banned) {
+                return res.status(403).json({
+                    error: BANNED_MESSAGE,
+                    bannedUntil: reservation.bannedUntil
+                });
+            }
+            if (reservation.rateLimited) {
+                return res.status(429).json({ error: RATE_LIMIT_MESSAGE });
+            }
+            reservationId = reservation.reservationId;
+        }
+    } catch (error) {
+        console.error("Content service initialization failed:", error.code || error.message);
+        return res.status(500).json({ error: "İçerik servisi şu anda kullanılamıyor." });
+    }
+
+    const refundKeyAttempt = async () => {
+        if (!reservationId) return true;
+        try {
+            await releaseKeyAttempt(db, ipHash, reservationId);
+            reservationId = "";
+            return true;
+        } catch (error) {
+            console.error("Successful license attempt could not be refunded:", error.code || error.message);
+            return false;
+        }
+    };
+
     let demoConfig;
     try {
         demoConfig = getDemoKeyConfig();
     } catch (error) {
         console.error("Demo license configuration is invalid:", error.message);
         return res.status(500).json({ error: "Deneme lisansı yapılandırması eksik." });
-    }
-
-    const candidateDeviceId = body && typeof body.deviceId === "string" ? body.deviceId : "";
-    const clientIp = getClientIp(req);
-    if (!clientIp) {
-        return res.status(500).json({ error: "İstemci IP adresi belirlenemedi." });
-    }
-
-    const ipHash = sha256(clientIp);
-    let db;
-    try {
-        db = getDatabase();
-        const rateLimit = await checkRateLimitAttempt(db, ipHash);
-        if (rateLimit.rateLimited) {
-            return res.status(429).json({ error: RATE_LIMIT_MESSAGE });
-        }
-    } catch (error) {
-        console.error("Rate limit recording failed:", error.code || error.message);
-        return res.status(500).json({ error: "İçerik servisi şu anda kullanılamıyor." });
     }
 
     let submittedHash = "";
@@ -612,30 +616,21 @@ export default async function contentHandler(req, res) {
         }
     } catch (error) {
         console.warn("Firebase ID token verification failed:", error.code || error.message);
+        if (hasLicenseKey) return rejectFailedKeyAttempt(db, ipHash, clientIp, res);
         return res.status(401).json({ error: "Google oturumu doğrulanamadı." });
     }
 
     const isDemoCandidate = !!(demoConfig.hash && submittedHash === demoConfig.hash);
     if (isDemoCandidate) {
-        if (!uid) {
-            try {
-                if (await isIpBanned(db, ipHash)) {
-                    return res.status(403).json({ error: BANNED_MESSAGE });
-                }
-            } catch (error) {
-                console.error("IP ban lookup failed:", error.code || error.message);
+        if (!demoConfig.enabled) {
+            if (!await refundKeyAttempt()) {
                 return res.status(500).json({ error: "İçerik servisi şu anda kullanılamıyor." });
             }
-        }
-        if (!demoConfig.enabled) {
             return res.status(401).json({ error: "Deneme modu şu anda kapalı." });
         }
 
         const license = { licenseHash: demoConfig.hash, isTemp: false, isDemo: true };
-        try {
-            await clearFailedAttempts(db, ipHash);
-        } catch (error) {
-            console.error("Successful demo login could not reset failures:", error.code || error.message);
+        if (!await refundKeyAttempt()) {
             return res.status(500).json({ error: "İçerik servisi şu anda kullanılamıyor." });
         }
         if (body.validateOnly === true) {
@@ -652,28 +647,15 @@ export default async function contentHandler(req, res) {
 
     const deviceId = typeof body.deviceId === "string" ? body.deviceId : "";
     if (!/^[A-Za-z0-9_-]{6,100}$/.test(deviceId)) {
-        if (!uid) {
-            try {
-                if (await isIpBanned(db, ipHash)) {
-                    return res.status(403).json({ error: BANNED_MESSAGE });
-                }
-            } catch (error) {
-                console.error("IP ban lookup failed:", error.code || error.message);
-                return res.status(500).json({ error: "İçerik servisi şu anda kullanılamıyor." });
-            }
-        }
+        if (hasLicenseKey) return rejectFailedKeyAttempt(db, ipHash, clientIp, res);
         return res.status(400).json({ error: "Geçersiz cihaz kimliği." });
     }
 
-    if (body.accountLookup === true && !uid) {
-        try {
-            if (await isIpBanned(db, ipHash)) {
-                return res.status(403).json({ error: BANNED_MESSAGE });
-            }
-        } catch (error) {
-            console.error("IP ban lookup failed:", error.code || error.message);
-            return res.status(500).json({ error: "İçerik servisi şu anda kullanılamıyor." });
-        }
+    if (hasLicenseKey && hasLicenseHash) {
+        return rejectFailedKeyAttempt(db, ipHash, clientIp, res);
+    }
+
+    if (body.accountLookup === true && !uid && !hasLicenseKey) {
         return res.status(401).json({ error: "Google ile giriş yapmanız gerekiyor." });
     }
 
@@ -696,7 +678,7 @@ export default async function contentHandler(req, res) {
     }
 
     let storedLicense = null;
-    if (!accountLicense && hasLicenseHash && typeof body.licenseHash === "string") {
+    if (!hasLicenseKey && !accountLicense && hasLicenseHash && typeof body.licenseHash === "string") {
         const hash = body.licenseHash.trim().toLowerCase();
         if (/^[a-f0-9]{64}$/.test(hash)) {
             try {
@@ -708,20 +690,11 @@ export default async function contentHandler(req, res) {
         }
     }
 
-    if (!uid && !accountLicense && !storedLicense) {
+    if (accountLicense && (!hasLicenseKey || submittedHash === accountLicense.licenseHash)) {
         try {
-            if (await isIpBanned(db, ipHash)) {
-                return res.status(403).json({ error: BANNED_MESSAGE });
+            if (hasLicenseKey && !await refundKeyAttempt()) {
+                return res.status(500).json({ error: "İçerik servisi şu anda kullanılamıyor." });
             }
-        } catch (error) {
-            console.error("IP ban lookup failed:", error.code || error.message);
-            return res.status(500).json({ error: "İçerik servisi şu anda kullanılamıyor." });
-        }
-    }
-
-    if (accountLicense) {
-        try {
-            await clearFailedAttempts(db, ipHash);
             if (body.updateProfile === true && typeof body.userName === "string") {
                 await updateLicenseProfile(db, accountLicense, deviceId, body.userName.slice(0, 40));
             }
@@ -736,16 +709,13 @@ export default async function contentHandler(req, res) {
         }
     }
 
-    if (body.accountLookup === true) {
+    if (body.accountLookup === true && !hasLicenseKey) {
         return res.status(404).json({
             error: "Bu Google hesabına veya cihaza bağlı etkin bir lisans bulunamadı.",
             code: "LICENSE_NOT_FOUND"
         });
     }
 
-    if (hasLicenseKey && hasLicenseHash) {
-        return res.status(400).json({ error: "Geçersiz lisans isteği." });
-    }
     if (!hasLicenseKey && !hasLicenseHash) {
         return res.status(401).json({ error: "Lisans doğrulanamadı." });
     }
@@ -754,19 +724,19 @@ export default async function contentHandler(req, res) {
     let storedHash = "";
     if (hasLicenseKey) {
         if (typeof body.licenseKey !== "string") {
-            return rejectFailedAttempt(db, ipHash, clientIp, res, !!uid);
+            return rejectFailedKeyAttempt(db, ipHash, clientIp, res);
         }
         rawKey = body.licenseKey.trim().toUpperCase();
         if (!rawKey || rawKey.length > 128) {
-            return rejectFailedAttempt(db, ipHash, clientIp, res, !!uid);
+            return rejectFailedKeyAttempt(db, ipHash, clientIp, res);
         }
     } else {
         if (typeof body.licenseHash !== "string") {
-            return rejectFailedAttempt(db, ipHash, clientIp, res, !!uid);
+            return res.status(401).json({ error: "Lisans doğrulanamadı." });
         }
         storedHash = body.licenseHash.trim().toLowerCase();
         if (!/^[a-f0-9]{64}$/.test(storedHash)) {
-            return rejectFailedAttempt(db, ipHash, clientIp, res, !!uid);
+            return res.status(401).json({ error: "Lisans doğrulanamadı." });
         }
     }
 
@@ -810,8 +780,13 @@ export default async function contentHandler(req, res) {
             license = storedLicense;
         }
 
-        if (!license) return rejectFailedAttempt(db, ipHash, clientIp, res, !!uid);
-        await clearFailedAttempts(db, ipHash);
+        if (!license) {
+            if (hasLicenseKey) return rejectFailedKeyAttempt(db, ipHash, clientIp, res);
+            return res.status(401).json({ error: "Lisans doğrulanamadı." });
+        }
+        if (hasLicenseKey && !await refundKeyAttempt()) {
+            return res.status(500).json({ error: "İçerik servisi şu anda kullanılamıyor." });
+        }
         if (body.updateProfile === true && typeof body.userName === "string") {
             await updateLicenseProfile(db, license, deviceId, body.userName.slice(0, 40));
         }
