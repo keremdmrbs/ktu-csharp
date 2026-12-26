@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.1.0...v1.2.0) (2026-12-26)
+
+
+### Features
+
+* enhance rate limiting logic and improve license validation flow ([a76cb37](https://github.com/keremdmrbs/ktu-csharp/commit/a76cb3717d2d8b0b1bb2098ed0e06504c36b151e))
+* implement license validation utility and enhance progress and content APIs with license checks ([c233277](https://github.com/keremdmrbs/ktu-csharp/commit/c233277f7b59e70a4a36346bf2c301eb507a0474))
+
 ## [1.1.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.0.1...v1.1.0) (2026-12-26)
 
 
