@@ -1709,6 +1709,35 @@ class Program
             return result;
         }
 
+        async function requestProgressApi(method, progress, user) {
+            if (!user) throw new Error("Google ile giriş yapmanız gerekiyor.");
+            await licenseAuthReady;
+            const idToken = await user.getIdToken();
+            if (!licenseAuth || licenseAuth.currentUser?.uid !== user.uid) {
+                throw new Error("Google oturumu değişti; eşitleme tekrar denenmeli.");
+            }
+
+            const response = await fetch("/api/progress", {
+                method,
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${idToken}`
+                },
+                cache: "no-store",
+                ...(method === "PUT" ? { body: JSON.stringify({ progress }) } : {})
+            });
+            let result;
+            try {
+                result = await response.json();
+            } catch (error) {
+                throw new Error("İlerleme servisi geçersiz yanıt verdi.", { cause: error });
+            }
+            if (!response.ok || result.ok !== true) {
+                throw new Error(result.error || "İlerleme verisi eşitlenemedi.");
+            }
+            return result;
+        }
+
         async function verifyAndConsumeKey(rawInput) {
             if (!String(rawInput || "").trim()) {
                 return { ok: false, message: "Lütfen bir güvenlik anahtarı gir." };
@@ -1727,6 +1756,10 @@ class Program
         // ---------------------------------------------------------------------
         const STATE_STORAGE_KEY = "ktu_csharp_notes_state_v3";
         const UNLOCK_STORAGE_KEY = "ktu_csharp_notes_unlocked_v3";
+        const FINAL_PREP_STORAGE_KEY = "ktu_final_prep_v1";
+        const STUDY_KEY = "ktu_study_v16";
+        const USER_NOTES_STORAGE_KEY = "ktu_csharp_user_notes_v2";
+        const LEGACY_USER_NOTES_STORAGE_KEY = "ktu_csharp_user_notes_v1";
 
         const ACCENT_THEMES = {
             sky:     { main: "#38bdf8", rgb: "56, 189, 248",  sec: "#818cf8" },
@@ -1746,6 +1779,7 @@ class Program
             guestMode: false,
             demoMode: false,
             googleLinked: false,
+            googleLinkPromptDismissed: false,
             isTempLicense: false,
             tempExpiresAt: 0,
             tempKeyHash: "",
@@ -1769,6 +1803,8 @@ class Program
             completedTasks: [],
             weeklyProgress: {},
             favoriteLessons: [],
+            courseProgressResetAt: 0,
+            progressItemChanges: { lessons: {}, favorites: {} },
             uiSounds: false,
             completionSounds: false,
             homepageOrder: ["hero-section", "progress-dashboard", "favorites-section", "home-exam-countdown-card", "guide-section", "lessons-section", "practice-section", "quiz-section"],
@@ -1856,6 +1892,10 @@ class Program
                 if (!Array.isArray(state.completedTasks)) state.completedTasks = [];
                 if (!state.weeklyProgress || typeof state.weeklyProgress !== "object" || Array.isArray(state.weeklyProgress)) state.weeklyProgress = {};
                 if (!Array.isArray(state.favoriteLessons)) state.favoriteLessons = [];
+                if (!Number.isFinite(state.courseProgressResetAt)) state.courseProgressResetAt = 0;
+                if (!progressIsRecord(state.progressItemChanges)) state.progressItemChanges = { lessons: {}, favorites: {} };
+                if (!progressIsRecord(state.progressItemChanges.lessons)) state.progressItemChanges.lessons = {};
+                if (!progressIsRecord(state.progressItemChanges.favorites)) state.progressItemChanges.favorites = {};
                 if (!Array.isArray(state.homepageHidden)) state.homepageHidden = [];
                 const validHomeSections = ["hero-section", "progress-dashboard", "favorites-section", "home-exam-countdown-card", "guide-section", "lessons-section", "practice-section", "quiz-section"];
                 const savedOrder = Array.isArray(state.homepageOrder) ? state.homepageOrder.filter(id => validHomeSections.includes(id)) : [];
@@ -1864,6 +1904,7 @@ class Program
                 state.uiSounds = !!state.uiSounds;
                 state.completionSounds = !!state.completionSounds;
                 state.googleLinked = state.googleLinked === true;
+                state.googleLinkPromptDismissed = state.googleLinkPromptDismissed === true;
                 if (!Array.isArray(state.dismissedWeekWarnings)) state.dismissedWeekWarnings = [];
                 if (!Array.isArray(state.readNotifications)) state.readNotifications = [];
                 if (!["dark", "light"].includes(state.jellykitMode)) state.jellykitMode = "dark";
@@ -1883,7 +1924,7 @@ class Program
             }
         }
 
-        function saveState() {
+        function saveState(skipProgressSync = false) {
             try {
                 state.demoMode = demoMode;
                 localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(state));
@@ -1895,8 +1936,469 @@ class Program
             } catch (e) {
                 console.warn("Yerel durum kaydedilemedi:", e);
             }
+            if (!skipProgressSync) scheduleProgressSync();
         }
 
+        let progressSyncUid = "";
+        let progressSyncReady = false;
+        let progressSyncPromise = null;
+        let progressSyncTimer = null;
+        let progressSyncRetryTimer = null;
+        let progressSyncGeneration = 0;
+        let progressSyncLastSynced = "";
+        let progressSyncErrorNotified = false;
+
+        function progressIsRecord(value) {
+            return value !== null && typeof value === "object" && !Array.isArray(value);
+        }
+
+        function progressReadStorage(key, fallback) {
+            try {
+                const value = JSON.parse(localStorage.getItem(key) || "null");
+                return progressIsRecord(value) ? value : fallback;
+            } catch (error) {
+                console.warn(`Yerel ilerleme okunamadı (${key}):`, error);
+                return fallback;
+            }
+        }
+
+        function progressCleanArray(value) {
+            if (!Array.isArray(value)) return [];
+            return [...new Set(value.slice(0, 5000).filter((item) =>
+                (typeof item === "string" && item.length <= 200) ||
+                (typeof item === "number" && Number.isFinite(item))
+            ))];
+        }
+
+        function progressCleanMap(value, transform = (item) => {
+            if (typeof item === "string") return item.slice(0, 500);
+            if (typeof item === "number" && Number.isFinite(item)) return item;
+            if (typeof item === "boolean" || item === null) return item;
+            return undefined;
+        }, maxEntries = 5000) {
+            if (!progressIsRecord(value)) return {};
+            return Object.entries(value).slice(0, maxEntries).reduce((result, [key, item]) => {
+                if (!key || key.length > 150 || ["__proto__", "constructor", "prototype"].includes(key)) return result;
+                const clean = transform(item);
+                if (clean !== undefined) result[key] = clean;
+                return result;
+            }, {});
+        }
+
+        function progressCleanHtml(value) {
+            const template = document.createElement("template");
+            template.innerHTML = typeof value === "string" ? value.slice(0, 150000) : "";
+            const allowedTags = new Set(["B", "STRONG", "I", "EM", "U", "S", "UL", "OL", "LI", "P", "DIV", "BR", "BLOCKQUOTE", "SPAN"]);
+            const cleanChildren = (parent) => {
+                Array.from(parent.childNodes).forEach((node) => {
+                    if (node.nodeType === Node.ELEMENT_NODE) {
+                        if (!allowedTags.has(node.tagName)) {
+                            node.replaceWith(document.createTextNode(node.textContent || ""));
+                            return;
+                        }
+                        Array.from(node.attributes).forEach((attribute) => node.removeAttribute(attribute.name));
+                        cleanChildren(node);
+                    } else if (node.nodeType !== Node.TEXT_NODE) {
+                        node.remove();
+                    }
+                });
+            };
+            cleanChildren(template.content);
+            return template.innerHTML;
+        }
+
+        function progressCleanNotes(value) {
+            const notes = Array.isArray(value) ? value : [];
+            return notes.slice(0, 200).filter((note) =>
+                progressIsRecord(note) && typeof note.id === "string" && note.id.length > 0
+            ).map((note) => ({
+                id: note.id.slice(0, 100),
+                title: typeof note.title === "string" ? note.title.slice(0, 200) : "",
+                html: progressCleanHtml(note.html),
+                updated: Number.isFinite(note.updated) ? note.updated : 0
+            }));
+        }
+
+        function progressCleanDeletedNotes(value) {
+            return Array.isArray(value) ? value.slice(-2000).filter((item) =>
+                progressIsRecord(item) && typeof item.id === "string" && Number.isFinite(item.deletedAt)
+            ).map((item) => ({ id: item.id.slice(0, 100), deletedAt: item.deletedAt })) : [];
+        }
+
+        function progressCleanItemChanges(value) {
+            const data = progressIsRecord(value) ? value : {};
+            const cleanChanges = (changes) => {
+                return progressCleanMap(changes, (change) => {
+                    if (!progressIsRecord(change) || typeof change.value !== "boolean") return undefined;
+                    return {
+                        value: change.value,
+                        updated: Number.isFinite(change.updated) ? change.updated : 0
+                    };
+                });
+            };
+            return {
+                lessons: cleanChanges(data.lessons),
+                favorites: cleanChanges(data.favorites)
+            };
+        }
+
+        function progressNormalize(value) {
+            const data = progressIsRecord(value) ? value : {};
+            const course = progressIsRecord(data.course) ? data.course : {};
+            const finalPrep = progressIsRecord(data.finalPrep) ? data.finalPrep : {};
+            const notesData = progressIsRecord(data.notes) ? data.notes : {};
+            const study = progressIsRecord(data.study) ? data.study : {};
+            const notes = progressCleanNotes(notesData.notes);
+            const deletedNotes = progressCleanDeletedNotes(notesData.deleted);
+            const active = typeof notesData.active === "string" && notes.some((note) => note.id === notesData.active)
+                ? notesData.active
+                : notes[0]?.id || null;
+            const weeklyProgress = {};
+
+            if (progressIsRecord(course.weeklyProgress)) {
+                Object.entries(course.weeklyProgress).slice(0, 100).forEach(([weekId, week]) => {
+                    if (!progressIsRecord(week) || !/^[A-Za-z0-9_-]{1,80}$/.test(weekId)) return;
+                    weeklyProgress[weekId] = {
+                        quizAnswers: progressCleanMap(week.quizAnswers),
+                        completedTasks: progressCleanArray(week.completedTasks)
+                    };
+                });
+            }
+
+            return {
+                course: {
+                    completedLessons: progressCleanArray(course.completedLessons),
+                    completedTasks: progressCleanArray(course.completedTasks),
+                    quizAnswers: progressCleanMap(course.quizAnswers),
+                    weeklyProgress,
+                    favoriteLessons: progressCleanArray(course.favoriteLessons),
+                    resetAt: Number.isFinite(course.resetAt) ? course.resetAt : 0,
+                    itemChanges: progressCleanItemChanges(course.itemChanges)
+                },
+                finalPrep: {
+                    answers: progressCleanMap(finalPrep.answers),
+                    drafts: progressCleanMap(finalPrep.drafts, (draft) =>
+                        typeof draft === "string" ? draft.slice(0, 80000) : undefined
+                    ),
+                    completed: progressCleanArray(finalPrep.completed),
+                    answersResetAt: Number.isFinite(finalPrep.answersResetAt) ? finalPrep.answersResetAt : 0
+                },
+                notes: { notes, active, deleted: deletedNotes },
+                study: {
+                    cleared: progressCleanMap(study.cleared, (cleared) => typeof cleared === "boolean" ? cleared : undefined),
+                    bug: progressCleanMap(study.bug, (entry) => {
+                        if (!progressIsRecord(entry)) return undefined;
+                        const level = typeof entry.l === "string" || typeof entry.l === "boolean" ||
+                            (typeof entry.l === "number" && Number.isFinite(entry.l)) || entry.l === null
+                            ? typeof entry.l === "string" ? entry.l.slice(0, 500) : entry.l
+                            : undefined;
+                        return {
+                            r: typeof entry.r === "string" ? entry.r.slice(0, 20) : "",
+                            ...(level !== undefined ? { l: level } : {})
+                        };
+                    })
+                }
+            };
+        }
+
+        function readLocalProgressSnapshot() {
+            const storedNotes = progressReadStorage(USER_NOTES_STORAGE_KEY, null);
+            let notes = storedNotes && Array.isArray(storedNotes.notes) ? storedNotes : null;
+            if (!notes) {
+                let legacyText = "";
+                try { legacyText = localStorage.getItem(LEGACY_USER_NOTES_STORAGE_KEY) || ""; }
+                catch (error) { console.warn("Eski kişisel notlar okunamadı:", error); }
+                if (legacyText) {
+                    const escaped = document.createElement("div");
+                    escaped.textContent = legacyText;
+                    notes = {
+                        active: "legacy-v1",
+                        notes: [{
+                            id: "legacy-v1",
+                            title: legacyText.trim().split("\n")[0].slice(0, 28) || "Yeni not",
+                            html: escaped.innerHTML.replace(/\n/g, "<br>"),
+                            updated: 0
+                        }]
+                    };
+                }
+            }
+            return progressNormalize({
+                course: {
+                    completedLessons: state.completedLessons,
+                    completedTasks: state.completedTasks,
+                    quizAnswers: state.quizAnswers,
+                    weeklyProgress: state.weeklyProgress,
+                    favoriteLessons: state.favoriteLessons,
+                    resetAt: state.courseProgressResetAt,
+                    itemChanges: state.progressItemChanges
+                },
+                finalPrep: progressReadStorage(FINAL_PREP_STORAGE_KEY, {}),
+                notes: notes || { notes: [], active: null },
+                study: progressReadStorage(STUDY_KEY, {})
+            });
+        }
+
+        function mergeProgressSnapshots(localValue, cloudValue) {
+            const local = progressNormalize(localValue);
+            const cloud = progressNormalize(cloudValue);
+            const mergeMaps = (localMap, cloudMap) => ({ ...cloudMap, ...localMap });
+            const mergeArrays = (localArray, cloudArray) => [...new Set([...cloudArray, ...localArray])];
+            const weeklyProgress = {};
+            const weekIds = new Set([
+                ...Object.keys(local.course.weeklyProgress),
+                ...Object.keys(cloud.course.weeklyProgress)
+            ]);
+            weekIds.forEach((weekId) => {
+                const localWeek = local.course.weeklyProgress[weekId] || {};
+                const cloudWeek = cloud.course.weeklyProgress[weekId] || {};
+                weeklyProgress[weekId] = {
+                    quizAnswers: mergeMaps(localWeek.quizAnswers || {}, cloudWeek.quizAnswers || {}),
+                    completedTasks: mergeArrays(localWeek.completedTasks || [], cloudWeek.completedTasks || [])
+                };
+            });
+
+            const notesById = new Map(cloud.notes.notes.map((note) => [note.id, note]));
+            local.notes.notes.forEach((note) => {
+                const existing = notesById.get(note.id);
+                if (!existing || note.updated >= existing.updated) notesById.set(note.id, note);
+            });
+            const deletedNotesById = new Map(cloud.notes.deleted.map((item) => [item.id, item.deletedAt]));
+            local.notes.deleted.forEach((item) => {
+                deletedNotesById.set(item.id, Math.max(deletedNotesById.get(item.id) || 0, item.deletedAt));
+            });
+            const deleted = [...deletedNotesById.entries()].map(([id, deletedAt]) => ({ id, deletedAt }));
+            const notes = [...notesById.values()].filter((note) =>
+                (deletedNotesById.get(note.id) || 0) < note.updated
+            );
+            const active = notes.some((note) => note.id === local.notes.active)
+                ? local.notes.active
+                : notes.some((note) => note.id === cloud.notes.active)
+                    ? cloud.notes.active
+                    : notes[0]?.id || null;
+            const localResetAt = local.course.resetAt;
+            const cloudResetAt = cloud.course.resetAt;
+            const useLocalCourse = localResetAt > cloudResetAt;
+            const useCloudCourse = cloudResetAt > localResetAt;
+            const resetAt = Math.max(localResetAt, cloudResetAt);
+            const selectedCourse = useLocalCourse ? local.course : cloud.course;
+            const mergeChanges = (localChanges, cloudChanges) => {
+                const result = { ...cloudChanges };
+                Object.entries(localChanges).forEach(([id, change]) => {
+                    if (!result[id] || change.updated >= result[id].updated) result[id] = change;
+                });
+                return result;
+            };
+            const itemChanges = {
+                lessons: mergeChanges(local.course.itemChanges.lessons, cloud.course.itemChanges.lessons),
+                favorites: mergeChanges(local.course.itemChanges.favorites, cloud.course.itemChanges.favorites)
+            };
+            const applyChanges = (items, changes, afterTime = 0) => {
+                const result = new Set(items);
+                Object.entries(changes).forEach(([id, change]) => {
+                    if (change.updated <= afterTime) return;
+                    if (change.value) result.add(id);
+                    else result.delete(id);
+                });
+                return [...result];
+            };
+            const completedLessons = useLocalCourse || useCloudCourse
+                ? selectedCourse.completedLessons
+                : mergeArrays(local.course.completedLessons, cloud.course.completedLessons);
+            const finalPrepAnswers = local.finalPrep.answersResetAt > cloud.finalPrep.answersResetAt
+                ? local.finalPrep.answers
+                : cloud.finalPrep.answersResetAt > local.finalPrep.answersResetAt
+                    ? cloud.finalPrep.answers
+                    : mergeMaps(local.finalPrep.answers, cloud.finalPrep.answers);
+
+            return {
+                course: {
+                    completedLessons: applyChanges(completedLessons, itemChanges.lessons),
+                    completedTasks: useLocalCourse || useCloudCourse
+                        ? selectedCourse.completedTasks
+                        : mergeArrays(local.course.completedTasks, cloud.course.completedTasks),
+                    quizAnswers: useLocalCourse || useCloudCourse
+                        ? selectedCourse.quizAnswers
+                        : mergeMaps(local.course.quizAnswers, cloud.course.quizAnswers),
+                    weeklyProgress: useLocalCourse
+                        ? local.course.weeklyProgress
+                        : useCloudCourse
+                            ? cloud.course.weeklyProgress
+                            : weeklyProgress,
+                    favoriteLessons: applyChanges(
+                        mergeArrays(local.course.favoriteLessons, cloud.course.favoriteLessons),
+                        itemChanges.favorites,
+                        0
+                    ),
+                    resetAt,
+                    itemChanges
+                },
+                finalPrep: {
+                    answers: finalPrepAnswers,
+                    drafts: mergeMaps(local.finalPrep.drafts, cloud.finalPrep.drafts),
+                    completed: mergeArrays(local.finalPrep.completed, cloud.finalPrep.completed),
+                    answersResetAt: Math.max(local.finalPrep.answersResetAt, cloud.finalPrep.answersResetAt)
+                },
+                notes: { notes, active, deleted },
+                study: {
+                    cleared: mergeMaps(local.study.cleared, cloud.study.cleared),
+                    bug: mergeMaps(local.study.bug, cloud.study.bug)
+                }
+            };
+        }
+
+        function stableProgressString(value) {
+            const sortKeys = (item) => {
+                if (Array.isArray(item)) return item.map(sortKeys);
+                if (!progressIsRecord(item)) return item;
+                return Object.keys(item).sort().reduce((sorted, key) => {
+                    sorted[key] = sortKeys(item[key]);
+                    return sorted;
+                }, {});
+            };
+            return JSON.stringify(sortKeys(value));
+        }
+
+        function applyProgressSnapshot(value) {
+            const progress = progressNormalize(value);
+            const prepEditor = document.getElementById("prep-code-editor");
+            const preservePrepEditor = prepEditor && document.activeElement === prepEditor;
+            const prepDraft = preservePrepEditor ? prepEditor.value : "";
+            const prepSelection = preservePrepEditor
+                ? [prepEditor.selectionStart, prepEditor.selectionEnd]
+                : null;
+            state.completedLessons = progress.course.completedLessons;
+            state.completedTasks = progress.course.completedTasks;
+            state.quizAnswers = progress.course.quizAnswers;
+            state.weeklyProgress = progress.course.weeklyProgress;
+            state.favoriteLessons = progress.course.favoriteLessons;
+            state.courseProgressResetAt = progress.course.resetAt;
+            state.progressItemChanges = progress.course.itemChanges;
+            finalPrepState = progress.finalPrep;
+
+            try {
+                localStorage.setItem(FINAL_PREP_STORAGE_KEY, JSON.stringify(finalPrepState));
+                localStorage.setItem(STUDY_KEY, JSON.stringify(progress.study));
+                localStorage.setItem(USER_NOTES_STORAGE_KEY, JSON.stringify(progress.notes));
+            } catch (error) {
+                console.warn("Birleşen ilerleme yerel depolamaya yazılamadı:", error);
+            }
+            saveState(true);
+            window.dispatchEvent(new Event("ktu-user-progress-updated"));
+            refreshAllViews();
+            if (preservePrepEditor && prepEditor) {
+                prepEditor.value = prepDraft;
+                prepEditor.setSelectionRange(...prepSelection);
+            }
+            if (currentPageView === "study") renderStudy();
+        }
+
+        function showProgressSyncError(error) {
+            console.error("Bulut ilerlemesi eşitlenemedi:", error);
+            if (!progressSyncErrorNotified) {
+                showToast("Bulut eşitlemesi şu anda yapılamadı; cihazındaki ilerleme korunuyor.", true);
+                progressSyncErrorNotified = true;
+            }
+        }
+
+        function setProgressItemChange(group, id, value) {
+            if (!progressIsRecord(state.progressItemChanges)) state.progressItemChanges = { lessons: {}, favorites: {} };
+            if (!progressIsRecord(state.progressItemChanges[group])) state.progressItemChanges[group] = {};
+            state.progressItemChanges[group][id] = { value, updated: Date.now() };
+        }
+
+        function scheduleProgressRetry(uid) {
+            clearTimeout(progressSyncRetryTimer);
+            progressSyncRetryTimer = setTimeout(() => {
+                progressSyncRetryTimer = null;
+                if (progressSyncUid !== uid || licenseAuth?.currentUser?.uid !== uid ||
+                    demoMode || state.demoMode) return;
+                if (progressSyncReady) scheduleProgressSync();
+                else void synchronizeGoogleProgress(licenseAuth.currentUser);
+            }, 5000);
+        }
+
+        function scheduleProgressSync() {
+            if (!progressSyncReady || demoMode || state.demoMode || !licenseAuth?.currentUser ||
+                licenseAuth.currentUser.uid !== progressSyncUid) return;
+            const snapshot = readLocalProgressSnapshot();
+            if (stableProgressString(snapshot) === progressSyncLastSynced) return;
+            clearTimeout(progressSyncTimer);
+            progressSyncTimer = setTimeout(async () => {
+                progressSyncTimer = null;
+                const user = licenseAuth && licenseAuth.currentUser;
+                if (!progressSyncReady || demoMode || state.demoMode || !user ||
+                    user.uid !== progressSyncUid) return;
+                try {
+                    const sentSnapshot = readLocalProgressSnapshot();
+                    const result = await requestProgressApi("PUT", sentSnapshot, user);
+                    if (licenseAuth?.currentUser?.uid !== user.uid || progressSyncUid !== user.uid) return;
+                    progressSyncLastSynced = stableProgressString(progressNormalize(result.progress));
+                    progressSyncErrorNotified = false;
+                    const localSnapshot = readLocalProgressSnapshot();
+                    const merged = mergeProgressSnapshots(localSnapshot, result.progress);
+                    if (stableProgressString(merged) !== stableProgressString(localSnapshot)) {
+                        applyProgressSnapshot(merged);
+                    }
+                    scheduleProgressSync();
+                } catch (error) {
+                    showProgressSyncError(error);
+                    scheduleProgressRetry(user.uid);
+                }
+            }, 1500);
+        }
+
+        async function synchronizeGoogleProgress(user) {
+            if (!user || demoMode || state.demoMode) return false;
+            const uid = user.uid;
+            if (progressSyncReady && progressSyncUid === uid) return true;
+            if (progressSyncPromise && progressSyncUid === uid) return progressSyncPromise;
+
+            clearTimeout(progressSyncTimer);
+            clearTimeout(progressSyncRetryTimer);
+            progressSyncRetryTimer = null;
+            progressSyncGeneration++;
+            const generation = progressSyncGeneration;
+            progressSyncUid = uid;
+            progressSyncReady = false;
+
+            const pending = (async () => {
+                try {
+                    const result = await requestProgressApi("GET", null, user);
+                    if (generation !== progressSyncGeneration || licenseAuth?.currentUser?.uid !== uid ||
+                        demoMode || state.demoMode) return false;
+                    progressSyncLastSynced = stableProgressString(progressNormalize(result.progress));
+                    applyProgressSnapshot(mergeProgressSnapshots(readLocalProgressSnapshot(), result.progress));
+                    progressSyncReady = true;
+                    progressSyncErrorNotified = false;
+                    scheduleProgressSync();
+                    return true;
+                } catch (error) {
+                    if (generation === progressSyncGeneration && licenseAuth?.currentUser?.uid === uid) {
+                        showProgressSyncError(error);
+                        scheduleProgressRetry(uid);
+                    }
+                    return false;
+                }
+            })();
+            progressSyncPromise = pending;
+            try {
+                return await pending;
+            } finally {
+                if (progressSyncPromise === pending) progressSyncPromise = null;
+            }
+        }
+
+        function stopGoogleProgressSync() {
+            progressSyncGeneration++;
+            progressSyncUid = "";
+            progressSyncReady = false;
+            progressSyncLastSynced = "";
+            progressSyncPromise = null;
+            clearTimeout(progressSyncTimer);
+            clearTimeout(progressSyncRetryTimer);
+            progressSyncTimer = null;
+            progressSyncRetryTimer = null;
+        }
 
         function checkTempLicenseExpiry(notify = true) {
             if (!state.authorized || !state.isTempLicense) return false;
@@ -3171,9 +3673,11 @@ if (durum == "Aktif")
                     const favoriteIndex = state.favoriteLessons.indexOf(lesson.id);
                     if (favoriteIndex === -1) {
                         state.favoriteLessons.push(lesson.id);
+                        setProgressItemChange("favorites", lesson.id, true);
                         showToast(`"${lesson.title}" favorilere eklendi.`);
                     } else {
                         state.favoriteLessons.splice(favoriteIndex, 1);
+                        setProgressItemChange("favorites", lesson.id, false);
                         showToast("Konu favorilerden çıkarıldı.");
                     }
                     saveState();
@@ -3199,10 +3703,12 @@ if (durum == "Aktif")
                     const idx = state.completedLessons.indexOf(lesson.id);
                     if (idx === -1) {
                         state.completedLessons.push(lesson.id);
+                        setProgressItemChange("lessons", lesson.id, true);
                         showToast(`"${lesson.title}" tamamlandı olarak işaretlendi!`);
                         playInterfaceSound("complete");
                     } else {
                         state.completedLessons.splice(idx, 1);
+                        setProgressItemChange("lessons", lesson.id, false);
                         showToast("Konu işareti kaldırıldı.");
                     }
                     mobileExpandedLessons.add(lesson.id);
@@ -3595,22 +4101,23 @@ if (durum == "Aktif")
         // ---------------------------------------------------------------------
         // FİNAL HAZIRLIK ARAYÜZÜ • Yerel ilerleme, görev editörü ve 53 soruluk test
         // ---------------------------------------------------------------------
-        const FINAL_PREP_STORAGE_KEY = "ktu_final_prep_v1";
         function loadFinalPrepState() {
             try {
                 const raw = JSON.parse(localStorage.getItem(FINAL_PREP_STORAGE_KEY) || "{}");
                 return {
                     answers: raw && raw.answers && typeof raw.answers === "object" ? raw.answers : {},
                     drafts: raw && raw.drafts && typeof raw.drafts === "object" ? raw.drafts : {},
-                    completed: raw && Array.isArray(raw.completed) ? raw.completed : []
+                    completed: raw && Array.isArray(raw.completed) ? raw.completed : [],
+                    answersResetAt: raw && Number.isFinite(raw.answersResetAt) ? raw.answersResetAt : 0
                 };
-            } catch (e) { return { answers: {}, drafts: {}, completed: [] }; }
+            } catch (e) { return { answers: {}, drafts: {}, completed: [], answersResetAt: 0 }; }
         }
         let finalPrepState = loadFinalPrepState();
         const finalPrepUi = { mode: "code", taskIndex: 0, filter: "all" };
         function saveFinalPrepState() {
             try { localStorage.setItem(FINAL_PREP_STORAGE_KEY, JSON.stringify(finalPrepState)); }
             catch (e) { showToast("Sınava hazırlık ilerlemesi bu cihazda kaydedilemedi.", true); }
+            scheduleProgressSync();
         }
         function prepLevelClass(level) {
             return level === "Kolay" ? "prep-level-easy" : level === "Zor" ? "prep-level-hard" : "prep-level-medium";
@@ -3779,12 +4286,15 @@ if (durum == "Aktif")
         // ===== WEB UI 16: Yanlışlarım • Hatayı Bul • Flashcard =====
         
         
-        const STUDY_KEY = "ktu_study_v16";
         const studyUi = { mode: "wrong", sel: new Set(), bugIdx: 0, fcIdx: 0, fcDeck: null, fcSig: "" };
         const stEl = (id) => document.getElementById(id);
         const stNone = (t) => `<div class="liquid-glass rounded-3xl p-8 text-center text-sm t-secondary">${t}</div>`;
         function studyLoad() { try { const d = JSON.parse(localStorage.getItem(STUDY_KEY) || "{}"); return { cleared: d.cleared || {}, bug: d.bug || {} }; } catch (e) { return { cleared: {}, bug: {} }; } }
-        function studySave(d) { try { localStorage.setItem(STUDY_KEY, JSON.stringify(d)); } catch (e) {} }
+        function studySave(d) {
+            try { localStorage.setItem(STUDY_KEY, JSON.stringify(d)); }
+            catch (error) { console.warn("Çalışma ilerlemesi yerel depolamaya yazılamadı:", error); }
+            scheduleProgressSync();
+        }
         function studyWeeks() { return (PUBLISHED_WEEKS || []).filter((w) => w && w.id); }
         function studyActiveIds() { const all = studyWeeks().map((w) => w.id); const pick = all.filter((id) => studyUi.sel.has(id)); return pick.length ? pick : all; }
         function studyWeekLabel(id) { const w = studyWeeks().find((x) => x.id === id); return w ? w.label : id; }
@@ -6820,12 +7330,53 @@ if (durum == "Aktif")
             setInterval(updateDynamicGreeting, 15 * 60 * 1000);
             initCursorAndMagnetic();
             startCloudSync();
-            void restoreStoredLicense();
+            void restoreStoredLicense().then(() => maybeShowGoogleLinkPrompt());
+            void licenseAuthReady.then(() => {
+                if (!licenseAuth) return;
+                onAuthStateChanged(licenseAuth, (user) => {
+                    if (!user || demoMode || state.demoMode) {
+                        stopGoogleProgressSync();
+                        return;
+                    }
+                    void synchronizeGoogleProgress(user);
+                }, (error) => {
+                    console.error("Google ilerleme oturumu izlenemedi:", error);
+                });
+            }).catch((error) => {
+                console.error("Google ilerleme eşitlemesi başlatılamadı:", error);
+            });
             if (location.hash === "#admin") openAdmin();
             window.addEventListener("hashchange", () => { if (location.hash === "#admin") openAdmin(); });
 
             const keyModal = document.getElementById("key-modal");
             const welcomeModal = document.getElementById("welcome-modal");
+            const googleLinkPrompt = document.getElementById("google-link-prompt");
+            let googleLinkPromptRetry = null;
+
+            function hideGoogleLinkPrompt() {
+                if (!googleLinkPrompt) return;
+                googleLinkPrompt.classList.add("hidden");
+                googleLinkPrompt.classList.remove("flex");
+            }
+
+            function maybeShowGoogleLinkPrompt() {
+                if (!googleLinkPrompt || !state.authorized || !licenseVerified ||
+                    demoMode || state.demoMode || state.isTempLicense || state.googleLinked ||
+                    state.googleLinkPromptDismissed) return;
+                const blockingModalOpen = [welcomeModal, keyModal, document.getElementById("onboarding-modal"), document.getElementById("tour-overlay"), document.getElementById("screen-announcement-layer")]
+                    .some((modal) => modal && !modal.classList.contains("hidden"));
+                if (blockingModalOpen) {
+                    if (!googleLinkPromptRetry) {
+                        googleLinkPromptRetry = setTimeout(() => {
+                            googleLinkPromptRetry = null;
+                            maybeShowGoogleLinkPrompt();
+                        }, 700);
+                    }
+                    return;
+                }
+                googleLinkPrompt.classList.remove("hidden");
+                googleLinkPrompt.classList.add("flex");
+            }
 
             function openWelcomeIfNeeded() {
                 if (state.authorized && !state.userName) {
@@ -7000,6 +7551,7 @@ if (durum == "Aktif")
                     if (state.authorized) {
                         setTimeout(() => checkAndShowWeekWarning(false), 600);
                         setTimeout(showNextScreenAnnouncement, 1200);
+                        setTimeout(maybeShowGoogleLinkPrompt, 1800);
                     }
                 });
             }
@@ -7029,6 +7581,7 @@ if (durum == "Aktif")
                         showToast("Google hesabı doğrulanamadı.", true);
                         return;
                     }
+                    void synchronizeGoogleProgress(user);
 
                     const result = await requestContentApi({
                         accountLookup: true,
@@ -7055,7 +7608,9 @@ if (durum == "Aktif")
                     document.body.classList.remove("content-locked");
                     keyModal.classList.add("hidden");
                     keyModal.classList.remove("flex");
+                    hideGoogleLinkPrompt();
                     saveState();
+                    void synchronizeGoogleProgress(user);
                     watchLicense();
                     syncUserName(state.userName);
                     refreshAllViews();
@@ -7072,6 +7627,18 @@ if (durum == "Aktif")
                     });
                 }
             }
+
+            const dismissGoogleLinkPrompt = () => {
+                hideGoogleLinkPrompt();
+                state.googleLinkPromptDismissed = true;
+                saveState();
+            };
+            document.getElementById("google-link-prompt-close").addEventListener("click", dismissGoogleLinkPrompt);
+            document.getElementById("google-link-prompt-later").addEventListener("click", dismissGoogleLinkPrompt);
+            document.getElementById("google-link-prompt-action").addEventListener("click", () => {
+                hideGoogleLinkPrompt();
+                void signInWithGoogleForLicense();
+            });
 
             window.addEventListener("resize", () => {
                 if (!tourOverlay.classList.contains("hidden")) positionTourTarget();
@@ -7182,6 +7749,7 @@ if (durum == "Aktif")
             document.getElementById("prep-test-reset-btn").addEventListener("click", () => {
                 if (!confirm("53 sorunun tüm yanıtları ve test skorun sıfırlansın mı?")) return;
                 finalPrepState.answers = {};
+                finalPrepState.answersResetAt = Date.now();
                 saveFinalPrepState();
                 renderFinalPrepTest();
             });
@@ -7339,7 +7907,11 @@ if (durum == "Aktif")
                     keyErrorBox.classList.remove("hidden");
                     return;
                 }
+                if (!res.isDemo && !res.isTemp) state.googleLinkPromptDismissed = false;
                 saveState();
+                if (!res.isDemo && licenseAuth?.currentUser) {
+                    void synchronizeGoogleProgress(licenseAuth.currentUser);
+                }
                 keyInput.value = "";
                 watchLicense();
                 document.body.classList.remove("content-locked");
@@ -7608,6 +8180,9 @@ if (durum == "Aktif")
                 state.quizAnswers = {};
                 state.completedTasks = [];
                 state.weeklyProgress = {};
+                state.courseProgressResetAt = Date.now();
+                if (!progressIsRecord(state.progressItemChanges)) state.progressItemChanges = { lessons: {}, favorites: {} };
+                state.progressItemChanges.lessons = {};
                 saveState();
                 presenceBeat();
                 refreshAllViews();
@@ -7931,8 +8506,8 @@ if (durum == "Aktif")
             }
 
             // Kalıcı Notlar (çoklu not + zengin metin; ilerleme sıfırlansa bile silinmez)
-            const NOTES_V1 = "ktu_csharp_user_notes_v1";
-            const NOTES_V2 = "ktu_csharp_user_notes_v2";
+            const NOTES_V1 = LEGACY_USER_NOTES_STORAGE_KEY;
+            const NOTES_V2 = USER_NOTES_STORAGE_KEY;
             const notesFab = document.getElementById("notes-fab");
             const notesPanel = document.getElementById("notes-panel");
             const ed = document.getElementById("notes-editor");
@@ -7961,6 +8536,7 @@ if (durum == "Aktif")
                     }
                 } catch (e) { notesStatus.textContent = "Tarayıcı depolaması kapalı"; }
                 if (!nb.notes.length) nb.notes = [{ id: newId(), title: "Yeni not", html: "" }];
+                if (!Array.isArray(nb.deleted)) nb.deleted = [];
                 if (!activeNote()) nb.active = nb.notes[0].id;
             }
             function saveNb() {
@@ -7973,6 +8549,7 @@ if (durum == "Aktif")
                     if (!notesSaveFailed) showToast("Not kaydedilemedi: tarayıcı depolaması dolu veya kapalı.", true);
                     notesSaveFailed = true;
                 }
+                scheduleProgressSync();
             }
             function updateNotesMeta() {
                 document.getElementById("notes-count").textContent = `${(ed.innerText || "").replace(/\n$/, "").length} karakter`;
@@ -8018,6 +8595,19 @@ if (durum == "Aktif")
 
             loadNb();
             renderNb();
+            window.addEventListener("ktu-user-progress-updated", () => {
+                const editing = document.activeElement === ed;
+                const activeId = nb.active;
+                loadNb();
+                if (editing && nb.notes.some((note) => note.id === activeId)) {
+                    nb.active = activeId;
+                    nSel.innerHTML = nb.notes.map((note) => `<option value="${note.id}">${escapeHtml(note.title || "Yeni not")}</option>`).join("");
+                    nSel.value = nb.active;
+                    updateNotesMeta();
+                } else {
+                    renderNb();
+                }
+            });
             maxBtn.innerHTML = ICON_EXPAND;
 
             ed.addEventListener("input", onEdit);
@@ -8043,6 +8633,8 @@ if (durum == "Aktif")
             });
             document.getElementById("notes-del-btn").addEventListener("click", () => {
                 if (!confirm("Bu not tamamen silinsin mi? Bu işlem geri alınamaz.")) return;
+                const removed = activeNote();
+                if (removed) nb.deleted.push({ id: removed.id, deletedAt: Date.now() });
                 nb.notes = nb.notes.filter((n) => n.id !== nb.active);
                 if (!nb.notes.length) nb.notes = [{ id: newId(), title: "Yeni not", html: "" }];
                 nb.active = nb.notes[0].id;

@@ -25,7 +25,8 @@ This started as a single static `index.html`, with all content and license check
 
 - **Frontend** — vanilla JS (ES modules) + Tailwind, talking to Firebase only for public/admin-authenticated data.
 - **License verification & content delivery** — a Vercel serverless function (`api/content.js`) using the Firebase Admin SDK. The valid-key list and the course content live only on the server; a client only ever receives content after its key (or stored session) has been verified server-side.
-- **Firestore Security Rules** — lock every sensitive collection (`course_content`, `access_keys`, `temp_keys`, `rate_limits`) to the admin UID; the rest of the app never touches them directly.
+- **Google progress sync** — `api/progress.js` verifies Firebase ID tokens and stores merged lesson progress, quiz results, study state, and personal notes in `user_progress/{uid}`. Demo and non-Google sessions remain local-only; Firestore rules are unchanged.
+- **Firestore Security Rules** — lock content/license collections (`course_content`, `access_keys`, `temp_keys`, `rate_limits`) to the admin UID; the browser never accesses them directly. Per-user progress is also server-only through the Admin SDK.
 - **Abuse protection** — per-IP rate limiting on the license endpoint, escalating to a 24-hour auto-expiring ban (with a manual "unban" control in the admin panel) after repeated failed attempts.
 - **Realtime admin sync** — the admin panel still gets Firestore's live listeners for instant updates across keys, content, and presence, since it's authenticated and rule-scoped.
 
@@ -41,7 +42,8 @@ This started as a single static `index.html`, with all content and license check
 ├── style.css           # Styling
 ├── script.js           # App logic: UI, state, Firestore client, admin panel
 ├── api/
-│   └── content.js      # Serverless function: license verification + content delivery
+│   ├── content.js      # Serverless function: license verification + content delivery
+│   └── progress.js     # Serverless function: authenticated per-user progress sync
 └── package.json
 ```
 
