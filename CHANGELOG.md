@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.3.0...v1.4.0) (2026-12-26)
+
+
+### Features
+
+* show release version on the site ([ad40ed2](https://github.com/keremdmrbs/ktu-csharp/commit/ad40ed21e9cb953e0e826c308e009fd0fd720980))
+
 ## [1.3.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.2.0...v1.3.0) (2026-12-26)
 
 
