@@ -1,0 +1,68 @@
+# KTÜ Bilgisayar Programcılığı — C# Lecture Notes Platform
+
+A self-built, license-gated study platform for the "Programming Fundamentals" (C#) course at Karadeniz Technical University — weekly lessons, coding exercises with an in-browser output simulator, quizzes, and exam prep, backed by Firebase and secured through a server-enforced license system.
+
+**Live site:** [ktu-csharp.vercel.app](https://ktu-csharp.vercel.app/)
+
+---
+
+## What it does
+
+- **Week-by-week C# lessons** covering the course syllabus (variables, operators, conditionals, loops, arrays, sorting, etc.), unlocked progressively as the term advances.
+- **In-browser code practice** with a lightweight C# output simulator that gives instant feedback on short exercises without needing a real compiler or backend.
+- **Weekly quizzes and a full exam-prep set** (coding tasks + a multi-question final test) covering the whole syllabus.
+- **Study tools**: a mistake tracker, a "find the bug" exercise mode, and flashcards.
+- **Exam schedule** view, synced live from the course calendar.
+- **License-key access**: single-use keys for enrolled students and temporary multi-use class codes, each bound to a device.
+- **Admin panel** (Firebase Auth-protected) for managing license keys, course content, the exam schedule, announcements, live presence/analytics, and IP rate-limit bans — all updating in real time.
+
+## Architecture
+
+This started as a single static `index.html`, with all content and license checks living entirely in the browser. It has since been re-architected around one rule: **nothing the license gate protects should ever reach a browser that hasn't passed the gate.**
+
+- **Frontend** — vanilla JS (ES modules) + Tailwind, talking to Firebase only for public/admin-authenticated data.
+- **License verification & content delivery** — a Vercel serverless function (`api/content.js`) using the Firebase Admin SDK. The valid-key list and the course content live only on the server; a client only ever receives content after its key (or stored session) has been verified server-side.
+- **Firestore Security Rules** — lock every sensitive collection (`course_content`, `access_keys`, `temp_keys`, `rate_limits`) to the admin UID; the rest of the app never touches them directly.
+- **Abuse protection** — per-IP rate limiting on the license endpoint, escalating to a 24-hour auto-expiring ban (with a manual "unban" control in the admin panel) after repeated failed attempts.
+- **Realtime admin sync** — the admin panel still gets Firestore's live listeners for instant updates across keys, content, and presence, since it's authenticated and rule-scoped.
+
+## Tech stack
+
+`JavaScript (ES modules)` · `Tailwind CSS` · `Firebase (Firestore, Auth, Admin SDK)` · `Vercel (static hosting + serverless functions)`
+
+## Project structure
+
+```
+.
+├── index.html          # Markup & layout
+├── style.css           # Styling
+├── script.js           # App logic: UI, state, Firestore client, admin panel
+├── api/
+│   └── content.js      # Serverless function: license verification + content delivery
+└── package.json
+```
+
+## Running locally
+
+```bash
+git clone https://github.com/keremdmrbs/ktu-csharp.git
+cd ktu-csharp
+npm install
+```
+
+The serverless function needs two environment variables (set these in your Vercel project settings, never in the repo):
+
+| Variable | Purpose |
+|---|---|
+| `FIREBASE_SERVICE_ACCOUNT` | JSON service-account credentials for the Firebase Admin SDK |
+| `VALID_KEY_HASHES` | Comma-separated SHA-256 hashes of valid single-use license keys |
+
+You'll also need your own Firebase project (Firestore + Auth enabled) and the corresponding web config in `script.js`.
+
+## Note on content
+
+Lesson content, quizzes, and exam materials are intentionally not included/readable in this repo's history — they're served exclusively through the license-gated API described above.
+
+---
+
+Built and maintained by [Kerem](https://github.com/keremdmrbs).
