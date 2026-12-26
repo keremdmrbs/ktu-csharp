@@ -7114,14 +7114,26 @@ if (durum == "Aktif")
         })();
         document.addEventListener("click", (e) => { if (e.target.closest("[data-lg18-open]")) { e.preventDefault(); document.getElementById("close-settings-btn")?.click?.(); lg17.open(); } });
         setTimeout(() => lg17.maybe(), 2200);
-        const currentUiTicker = document.getElementById("lg-band-track");
-        if (currentUiTicker) {
-            const updateCurrentUiTicker = () => currentUiTicker.querySelectorAll("span").forEach((item) => {
-                if (item.textContent.trim() === "WEB UI 17") item.textContent = "WEB UI 18";
+        // Sürüm etiketi: version.txt dosyasını release-please her sürümde kendisi günceller.
+        let appVersion = "";
+        const versionTicker = document.getElementById("lg-band-track");
+        const paintVersion = () => {
+            if (!appVersion) return;
+            document.querySelectorAll("[data-app-version]").forEach((el) => { el.textContent = appVersion; });
+            versionTicker?.querySelectorAll("span").forEach((item) => {
+                if (/^WEB UI \d+$/.test(item.textContent.trim())) item.textContent = appVersion;
             });
-            new MutationObserver(updateCurrentUiTicker).observe(currentUiTicker, { childList: true, characterData: true, subtree: true });
-            updateCurrentUiTicker();
-        }
+        };
+        if (versionTicker) new MutationObserver(paintVersion).observe(versionTicker, { childList: true, subtree: true });
+        fetch("./version.txt", { cache: "no-store" })
+            .then((response) => response.ok ? response.text() : Promise.reject(new Error(`HTTP ${response.status}`)))
+            .then((text) => {
+                if (!/^\d+\.\d+\.\d+$/.test(text.trim())) return;
+                appVersion = `v${text.trim()}`;
+                document.title = `${document.title} | ${appVersion}`;
+                paintVersion();
+            })
+            .catch((error) => console.warn("Sürüm bilgisi okunamadı:", error));
 
         // Rehber turu: vurgu halkası, animasyonlu (kayan) hedefleri takip etsin
         setInterval(() => {
