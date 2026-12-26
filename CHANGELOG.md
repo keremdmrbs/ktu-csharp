@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.4.0...v1.5.0) (2026-12-26)
+
+
+### Features
+
+* add liquid glass nav lens, test menu and footer tech line ([febeb02](https://github.com/keremdmrbs/ktu-csharp/commit/febeb02776686e6706f2140d434bd0e3fad2db34))
+* redesign GitHub button in the header ([b807f5b](https://github.com/keremdmrbs/ktu-csharp/commit/b807f5b0b708084b85ac696e36d31fe598b749b7))
+
 ## [1.4.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.3.0...v1.4.0) (2026-12-26)
 
 
