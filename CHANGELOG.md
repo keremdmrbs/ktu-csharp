@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.1](https://github.com/keremdmrbs/ktu-csharp/compare/v1.6.0...v1.6.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* move footer tech line inside the footer container ([56898ec](https://github.com/keremdmrbs/ktu-csharp/commit/56898ec57541837954808125cd604ed91ab40134))
+
 ## [1.6.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.5.0...v1.6.0) (2026-12-26)
 
 
