@@ -2893,3 +2893,34 @@ html.simple-mode #lg17-layer .lg17-title .w, html.simple-mode #lg17-layer .lg17-
 @keyframes prepFeedbackIn { from { opacity:0; transform:translateY(8px) scale(.99); } to { opacity:1; transform:none; } }
 @media(prefers-reduced-motion:reduce) { #prep-page-view > *, #prep-task-list [data-prep-task], #prep-code-panel #prep-code-editor { animation:none !important; transition:none !important; } }
 
+.github-repo-link {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: .45rem;
+    min-height: 2rem;
+    padding: .45rem .7rem;
+    border: 1px solid #30363d;
+    border-radius: 9999px;
+    background: #000;
+    color: #f0f6fc;
+    font-size: .75rem;
+    font-weight: 600;
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color .2s ease, border-color .2s ease, transform .2s ease;
+    margin-inline-start: .25rem;
+}
+.github-repo-link:hover { border-color: #57606a; background: #161b22; color: #fff; transform: translateY(-1px); }
+.github-repo-link:focus-visible { outline: 2px solid #58a6ff; outline-offset: 3px; }
+.github-repo-link svg { display: block; flex: none; width: 1rem; height: 1rem; }
+.github-repo-link .github-mark { fill: currentColor; }
+.github-repo-link .github-external-icon { width: .75rem; height: .75rem; }
+@media (max-width: 1199px) {
+    .github-repo-link { gap: .2rem; padding: .35rem .4rem; font-size: .65rem; }
+    .github-repo-link svg { width: .875rem; height: .875rem; }
+    .github-repo-link .github-external-icon { width: .625rem; height: .625rem; }
+}
+
