@@ -1644,6 +1644,7 @@ class Program
         }
 
         const DEVICE_ID_KEY = "ktu_csharp_device_uid_v1";
+        let volatileDeviceId = "";
         function getDeviceId() {
             try {
                 let id = localStorage.getItem(DEVICE_ID_KEY);
@@ -1653,12 +1654,20 @@ class Program
                 }
                 return id;
             } catch (e) {
-                return "dev_anon_" + (navigator.userAgent || "").length;
+                if (volatileDeviceId) return volatileDeviceId;
+                const cryptoApi = window.crypto;
+                if (cryptoApi && typeof cryptoApi.randomUUID === "function") {
+                    volatileDeviceId = "dev_anon_" + cryptoApi.randomUUID().replace(/-/g, "");
+                } else if (cryptoApi && typeof cryptoApi.getRandomValues === "function") {
+                    const bytes = cryptoApi.getRandomValues(new Uint8Array(16));
+                    volatileDeviceId = "dev_anon_" + Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+                } else {
+                    throw new Error("Secure random generation is unavailable.");
+                }
+                return volatileDeviceId;
             }
         }
 
-        // Varsayılan Geçici Sınıf Anahtarı (KTU-5353-5353 -> SHA-256)
-        const DEFAULT_TEMP_KEY_HASH = "8224604a2b7c32a9d3124aa4d3b09c441fd837d75c102e9cb877c0c19d7098dc";
         let CLOUD_TEMP_KEYS = {}; // { [hash]: { codeLabel, maxUses, durationHours, usedCount, usedDevices, active, createdAtMs } }
 
         async function requestContentApi(payload) {
@@ -1733,7 +1742,9 @@ class Program
                 throw new Error("İlerleme servisi geçersiz yanıt verdi.", { cause: error });
             }
             if (!response.ok || result.ok !== true) {
-                throw new Error(result.error || "İlerleme verisi eşitlenemedi.");
+                const error = new Error(result.error || "İlerleme verisi eşitlenemedi.");
+                error.status = response.status;
+                throw error;
             }
             return result;
         }
@@ -2311,14 +2322,15 @@ class Program
             progressSyncRetryTimer = setTimeout(() => {
                 progressSyncRetryTimer = null;
                 if (progressSyncUid !== uid || licenseAuth?.currentUser?.uid !== uid ||
-                    demoMode || state.demoMode) return;
+                    !state.authorized || !licenseVerified || !state.googleLinked || demoMode || state.demoMode) return;
                 if (progressSyncReady) scheduleProgressSync();
                 else void synchronizeGoogleProgress(licenseAuth.currentUser);
             }, 5000);
         }
 
         function scheduleProgressSync() {
-            if (!progressSyncReady || demoMode || state.demoMode || !licenseAuth?.currentUser ||
+            if (!progressSyncReady || !state.authorized || !licenseVerified || !state.googleLinked ||
+                demoMode || state.demoMode || !licenseAuth?.currentUser ||
                 licenseAuth.currentUser.uid !== progressSyncUid) return;
             const snapshot = readLocalProgressSnapshot();
             if (stableProgressString(snapshot) === progressSyncLastSynced) return;
@@ -2326,7 +2338,8 @@ class Program
             progressSyncTimer = setTimeout(async () => {
                 progressSyncTimer = null;
                 const user = licenseAuth && licenseAuth.currentUser;
-                if (!progressSyncReady || demoMode || state.demoMode || !user ||
+                if (!progressSyncReady || !state.authorized || !licenseVerified || !state.googleLinked ||
+                    demoMode || state.demoMode || !user ||
                     user.uid !== progressSyncUid) return;
                 try {
                     const sentSnapshot = readLocalProgressSnapshot();
@@ -2342,13 +2355,14 @@ class Program
                     scheduleProgressSync();
                 } catch (error) {
                     showProgressSyncError(error);
-                    scheduleProgressRetry(user.uid);
+                    if (error.status === 403) stopGoogleProgressSync();
+                    else scheduleProgressRetry(user.uid);
                 }
             }, 1500);
         }
 
         async function synchronizeGoogleProgress(user) {
-            if (!user || demoMode || state.demoMode) return false;
+            if (!user || !state.authorized || !licenseVerified || !state.googleLinked || demoMode || state.demoMode) return false;
             const uid = user.uid;
             if (progressSyncReady && progressSyncUid === uid) return true;
             if (progressSyncPromise && progressSyncUid === uid) return progressSyncPromise;
@@ -2375,7 +2389,8 @@ class Program
                 } catch (error) {
                     if (generation === progressSyncGeneration && licenseAuth?.currentUser?.uid === uid) {
                         showProgressSyncError(error);
-                        scheduleProgressRetry(uid);
+                        if (error.status === 403) stopGoogleProgressSync();
+                        else scheduleProgressRetry(uid);
                     }
                     return false;
                 }
@@ -2708,6 +2723,14 @@ if (durum == "Aktif")
             return String(str)
                 .replace(/&/g, "&amp;")
                 .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+        function escapeCode(str) {
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
                 .replace(/>/g, "&gt;");
         }
          function personalizeText(text) {
@@ -2717,7 +2740,7 @@ if (durum == "Aktif")
 
 
         function highlightCSharp(code) {
-            const escaped = escapeHtml(code);
+            const escaped = escapeCode(code);
             const tokenRegex = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|\$?"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:const|if|else|switch|case|break|default|return|class|static|void|using|namespace|new|for|foreach|continue|while|do|in)\b|\b(?:int|double|string|char|bool|sbyte|byte|short|ushort|uint|long|ulong|Console|Convert)\b|\b(?:WriteLine|Write|ReadLine|ReadKey|ToInt16|ToInt32)\b|\b\d+(?:\.\d+)?\b)/g;
 
             return escaped.replace(tokenRegex, (match) => {
@@ -5761,6 +5784,7 @@ if (durum == "Aktif")
         let adminRateLimits = [];
         let unsubAdminKeys = null;
         let unsubAdminRateLimits = null;
+        let unsubAdminLessons = null;
         let unsubAdminTempKeys = null;
         let adminPresence = [];
         let unsubAdminPresence = null;
@@ -5775,6 +5799,7 @@ if (durum == "Aktif")
             FLASHCARDS = {};
             PRACTICE_TASKS = {};
             COURSE_LESSONS = [];
+            CLOUD_LESSONS = [];
         }
 
         function updateExamSchedule() {
@@ -5789,6 +5814,7 @@ if (durum == "Aktif")
             try {
                 const datasets = content && content.datasets;
                 const lessons = content && content.lessons;
+                const customLessons = content && content.customLessons;
                 const requiredDatasets = [
                     "OFFICIAL_COURSE_EXAMS",
                     "WEEKLY_QUIZ_QUESTIONS",
@@ -5806,7 +5832,8 @@ if (durum == "Aktif")
                     !isRecord(datasets.WEEKLY_QUIZ_QUESTIONS) || !Array.isArray(datasets.FINAL_PREP_TASKS) ||
                     !Array.isArray(datasets.FINAL_PREP_QUESTIONS) || !isRecord(datasets.BUG_HUNT) ||
                     !isRecord(datasets.FLASHCARDS) || !isRecord(datasets.PRACTICE_TASKS) ||
-                    !Array.isArray(lessons) || !lessons.length;
+                    !Array.isArray(lessons) || !lessons.length ||
+                    !Array.isArray(customLessons) || !customLessons.every(isRecord);
                 if (invalidContent) {
                     throw new Error(`Eksik veya bozuk veriler: ${missing.join(", ") || "yanıt şeması"}`);
                 }
@@ -5822,6 +5849,7 @@ if (durum == "Aktif")
                     String(a.order || "").localeCompare(String(b.order || ""), undefined, { numeric: true }) ||
                     String(a.id).localeCompare(String(b.id))
                 );
+                CLOUD_LESSONS = customLessons;
                 syncPublishedWeeks();
             } catch (error) {
                 console.error("API ders içerikleri geçersiz:", error);
@@ -5964,6 +5992,9 @@ if (durum == "Aktif")
             watchLicense();
             syncUserName(state.userName);
             refreshAllViews();
+            if (!demoMode && state.googleLinked && licenseAuth?.currentUser) {
+                void synchronizeGoogleProgress(licenseAuth.currentUser);
+            }
         }
 
         function stopLicenseWatch() {
@@ -6204,13 +6235,6 @@ if (durum == "Aktif")
                 weeksLoaded = true;
             }, () => {});
 
-            onSnapshot(query(collection(db, "custom_lessons"), orderBy("createdAt", "asc")), (snap) => {
-                CLOUD_LESSONS = snap.docs.map((d) => ({ cloudDocId: d.id, id: "cl-" + d.id, ...d.data() }));
-                renderLessons();
-                updateProgressUI();
-                if (adminOpen) renderAdminLessons();
-            }, () => {});
-
             watchLicense();
         }
 
@@ -6294,19 +6318,14 @@ if (durum == "Aktif")
                     <label class="flex items-center gap-2 text-xs text-slate-300"><input id="al-notify" type="checkbox" checked> Ekleyince bildirim de yayınla</label>
                     <button data-act="lesson-add" class="${BT}bg-emerald-500 text-slate-950">Ders Notunu Yayınla</button>
                     <div id="admin-lessons-list" class="space-y-2 pt-2"></div>`)}
-                  ${sect("Geçici Sınıf Lisans Anahtarları (KTU-5353-5353)", `
-                    <div class="p-3 rounded-xl bg-purple-500/10 border border-purple-400/30 text-xs text-purple-200 space-y-1">
-                      <div><strong>Varsayılan Sınıf Anahtarı:</strong> <code class="px-1.5 py-0.5 rounded bg-black/40 text-white">KTU-5353-5353</code> (70 Giriş Hakkı • Girişten itibaren 24 Saat Geçerli)</div>
-                      <div class="text-[11px] text-purple-300/80">Aynı cihaz bu anahtarı yalnızca 1 kez kullanabilir; süre bitince tekrar giremez.</div>
-                    </div>
+                  ${sect("Geçici Sınıf Lisans Anahtarları", `
                     <div class="grid sm:grid-cols-3 gap-2">
-                      <input id="tk-code" placeholder="Yeni Anahtar (KTU-5353-5353)" class="${IN} font-mono uppercase">
+                      <input id="tk-code" placeholder="Yeni geçici anahtar" class="${IN} font-mono uppercase">
                       <input id="tk-max" type="number" min="1" max="500" value="70" placeholder="Kişi Limiti (70)" class="${IN}">
                       <input id="tk-hours" type="number" min="1" max="720" value="24" placeholder="Süre (Saat: 24)" class="${IN}">
                     </div>
                     <div class="flex flex-wrap gap-2">
                       <button data-act="tk-save" class="${BT}bg-purple-500 text-slate-950">Geçici Anahtar Tanımla / Güncelle</button>
-                      <button data-act="tk-init-default" class="${BT}bg-white/10">KTU-5353-5353 Varsayılanı Kur</button>
                     </div>
                     <div id="admin-temp-keys" class="space-y-2 pt-1"></div>`)}
                   ${sect("Ekran Bildirimleri (Büyük Sürüm Duyurusu)", `
@@ -6513,20 +6532,9 @@ if (durum == "Aktif")
                         showToast("Yeni ders notu eklendi!", true);
                     } else if (act === "lesson-del") {
                         if (confirm("Bu ders notu silinsin mi?")) await deleteDoc(doc(db, "custom_lessons", id));
-                    } else if (act === "tk-init-default") {
-                        await setDoc(doc(db, "temp_keys", DEFAULT_TEMP_KEY_HASH), {
-                            codeLabel: "KTU-5353-5353",
-                            maxUses: 70,
-                            durationHours: 24,
-                            usedCount: 0,
-                            usedDevices: [],
-                            active: true,
-                            createdAtMs: Date.now(),
-                            updatedAt: serverTimestamp()
-                        }, { merge: true });
-                        showToast("KTU-5353-5353 (70 giriş / 24 saat) aktif edildi.", true);
                     } else if (act === "tk-save") {
-                        const rawCode = A("tk-code").value.trim().toUpperCase() || "KTU-5353-5353";
+                        const rawCode = A("tk-code").value.trim().toUpperCase();
+                        if (!rawCode) { showToast("Geçici lisans anahtarı gerekli.", true); return; }
                         const maxUses = Math.max(1, parseInt(A("tk-max").value, 10) || 70);
                         const durationHours = Math.max(1, parseInt(A("tk-hours").value, 10) || 24);
                         const h = await sha256Hex(rawCode);
@@ -6567,6 +6575,7 @@ if (durum == "Aktif")
                 A("admin-logout").classList.toggle("hidden", !user);
                 if (unsubAdminKeys) { unsubAdminKeys(); unsubAdminKeys = null; }
                 if (unsubAdminRateLimits) { unsubAdminRateLimits(); unsubAdminRateLimits = null; }
+                if (unsubAdminLessons) { unsubAdminLessons(); unsubAdminLessons = null; }
                 if (unsubAdminTempKeys) { unsubAdminTempKeys(); unsubAdminTempKeys = null; }
                 if (unsubAdminPresence) { unsubAdminPresence(); unsubAdminPresence = null; }
                 if (adminPresenceTimer) { clearInterval(adminPresenceTimer); adminPresenceTimer = null; }
@@ -6589,6 +6598,14 @@ if (durum == "Aktif")
                     adminKeys = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
                     renderAdminKeys();
                 }, (err) => { A("admin-keys").innerHTML = `<p class="text-xs text-rose-300">Liste okunamadı (${escapeHtml(err.code || "")}). Firestore kurallarına admin UID'ni ekledin mi?</p>`; });
+                unsubAdminLessons = onSnapshot(query(collection(db, "custom_lessons"), orderBy("createdAt", "asc")), (snap) => {
+                    CLOUD_LESSONS = snap.docs.map((d) => ({ cloudDocId: d.id, id: "cl-" + d.id, ...d.data() }));
+                    renderLessons();
+                    updateProgressUI();
+                    if (adminOpen) renderAdminLessons();
+                }, (error) => {
+                    console.error("Yönetici özel dersleri okunamadı:", error);
+                });
                 unsubAdminTempKeys = onSnapshot(collection(db, "temp_keys"), (snap) => {
                     const map = {};
                     snap.docs.forEach((d) => { map[d.id] = { id: d.id, ...d.data() }; });
@@ -6896,17 +6913,6 @@ if (durum == "Aktif")
             const el = A("admin-temp-keys");
             if (!el) return;
             const entries = Object.values(CLOUD_TEMP_KEYS);
-            if (!entries.some(x => x.id === DEFAULT_TEMP_KEY_HASH)) {
-                entries.unshift({
-                    id: DEFAULT_TEMP_KEY_HASH,
-                    codeLabel: "KTU-5353-5353",
-                    maxUses: 70,
-                    durationHours: 24,
-                    usedCount: 0,
-                    active: true,
-                    notInitialized: true
-                });
-            }
             const now = Date.now();
             el.innerHTML = entries.map(tk => {
                 const isAct = tk.active !== false;
@@ -7336,9 +7342,7 @@ if (durum == "Aktif")
                 onAuthStateChanged(licenseAuth, (user) => {
                     if (!user || demoMode || state.demoMode) {
                         stopGoogleProgressSync();
-                        return;
                     }
-                    void synchronizeGoogleProgress(user);
                 }, (error) => {
                     console.error("Google ilerleme oturumu izlenemedi:", error);
                 });
@@ -7581,8 +7585,6 @@ if (durum == "Aktif")
                         showToast("Google hesabı doğrulanamadı.", true);
                         return;
                     }
-                    void synchronizeGoogleProgress(user);
-
                     const result = await requestContentApi({
                         accountLookup: true,
                         deviceId: getDeviceId()

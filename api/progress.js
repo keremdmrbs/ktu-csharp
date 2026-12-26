@@ -1,6 +1,7 @@
 import { getAuth } from "firebase-admin/auth";
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import { getValidKeyHashes } from "./license-utils.js";
 
 const MAX_PROGRESS_BYTES = 800 * 1024;
 const EMPTY_PROGRESS = {
@@ -46,6 +47,28 @@ function getBearerToken(req) {
     const match = authorization.match(/^Bearer\s+([^\s]+)$/i);
     if (!match) throw new Error("Invalid Authorization header");
     return match[1];
+}
+
+async function hasActiveLicenseForUid(db, uid, validKeyHashes) {
+    const keySnapshot = await db.collection("access_keys").where("uid", "==", uid).get();
+    if (keySnapshot.docs.some((document) => {
+        const data = document.data();
+        return validKeyHashes.has(document.id) && data.used === true && data.revoked !== true;
+    })) {
+        return true;
+    }
+
+    const tempSnapshot = await db.collection("temp_keys").where("linkedUids", "array-contains", uid).get();
+    const now = Date.now();
+    return tempSnapshot.docs.some((document) => {
+        const data = document.data();
+        if (data.active === false || (data.expiresAtMs && Number(data.expiresAtMs) <= now)) return false;
+        if (!isRecord(data.sessions)) return false;
+        return Object.values(data.sessions).some((session) =>
+            isRecord(session) && session.uid === uid && session.revoked !== true &&
+            Number(session.expiresAtMs) > now
+        );
+    });
 }
 
 function parseBody(req) {
@@ -358,6 +381,17 @@ export default async function progressHandler(req, res) {
 
     try {
         const db = getFirestore(getFirebaseApp());
+        let validKeyHashes;
+        try {
+            validKeyHashes = getValidKeyHashes();
+        } catch (error) {
+            console.error("Progress API license allowlist is not configured:", error.message);
+            return res.status(500).json({ error: "Lisans servisi yapılandırması eksik." });
+        }
+        if (!await hasActiveLicenseForUid(db, uid, validKeyHashes)) {
+            return res.status(403).json({ error: "Bulut eşitlemesi için bu Google hesabına bağlı etkin bir lisans gerekiyor." });
+        }
+
         const ref = db.collection("user_progress").doc(uid);
         if (req.method === "GET") {
             const snapshot = await ref.get();

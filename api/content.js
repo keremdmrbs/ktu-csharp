@@ -3,14 +3,15 @@ import net from "node:net";
 import { getAuth } from "firebase-admin/auth";
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { FieldValue, Timestamp, getFirestore } from "firebase-admin/firestore";
+import { getValidKeyHashes } from "./license-utils.js";
 
 const FAILED_ATTEMPTS_PER_MINUTE = 3;
 const TOTAL_FAILURES_BEFORE_BAN = 15;
-const FAILURE_WINDOW_MS = 60 * 1000;
+const RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const FAILED_ATTEMPTS_WINDOW_MS = 24 * 60 * 60 * 1000;
 const BAN_DURATION_MS = 24 * 60 * 60 * 1000;
 const RATE_LIMIT_MESSAGE = "Çok fazla deneme yaptınız, 1 dakika sonra tekrar deneyin.";
 const BANNED_MESSAGE = "Çok fazla başarısız deneme nedeniyle erişiminiz 24 saat engellendi.";
-const DEFAULT_TEMP_KEY_HASH = "8224604a2b7c32a9d3124aa4d3b09c441fd837d75c102e9cb877c0c19d7098dc";
 const DEMO_WEEK_ID = "w1-2";
 const DEMO_CONTENT_CACHE_TTL_MS = 5 * 60 * 1000;
 const REQUIRED_DATASETS = [
@@ -55,17 +56,6 @@ function getBearerToken(req) {
     const match = authorization.match(/^Bearer\s+([^\s]+)$/i);
     if (!match) throw new Error("Invalid Authorization header");
     return match[1];
-}
-
-function getValidKeyHashes() {
-    const configuredHashes = process.env.VALID_KEY_HASHES;
-    if (typeof configuredHashes !== "string" || !configuredHashes.trim()) {
-        throw new Error("VALID_KEY_HASHES is not configured");
-    }
-
-    const hashes = configuredHashes.split(",").map((hash) => hash.trim()).filter(Boolean);
-    if (!hashes.length) throw new Error("VALID_KEY_HASHES is empty");
-    return new Set(hashes);
 }
 
 function getDemoKeyConfig() {
@@ -115,6 +105,22 @@ function getClientIp(req) {
     return "";
 }
 
+function timestampToMillis(value) {
+    if (value && typeof value.toMillis === "function") return value.toMillis();
+    if (value instanceof Date) return value.getTime();
+    return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
+function getBanExpiry(data, now) {
+    const explicitExpiry = timestampToMillis(data.bannedUntil);
+    if (explicitExpiry) return explicitExpiry;
+    if (data.banned === true) {
+        const lastUpdated = timestampToMillis(data.updatedAt);
+        return lastUpdated ? lastUpdated + BAN_DURATION_MS : now + BAN_DURATION_MS;
+    }
+    return 0;
+}
+
 async function isIpBanned(db, ipHash) {
     const ref = db.collection("rate_limits").doc(ipHash);
     return db.runTransaction(async (transaction) => {
@@ -139,7 +145,7 @@ async function isIpBanned(db, ipHash) {
                 banned: false,
                 bannedUntil: null,
                 failedAttempts: 0,
-                recentFailures: [],
+                failureWindowStartedAt: now,
                 ipAddress: null,
                 updatedAt: FieldValue.serverTimestamp()
             }, { merge: true });
@@ -148,64 +154,90 @@ async function isIpBanned(db, ipHash) {
     });
 }
 
-function timestampToMillis(value) {
-    if (value && typeof value.toMillis === "function") return value.toMillis();
-    if (value instanceof Date) return value.getTime();
-    return typeof value === "number" && Number.isFinite(value) ? value : 0;
+async function checkRateLimitAttempt(db, ipHash) {
+    const ref = db.collection("rate_limits").doc(ipHash);
+    return db.runTransaction(async (transaction) => {
+        const snapshot = await transaction.get(ref);
+        const data = snapshot.exists ? snapshot.data() : {};
+        const now = Date.now();
+        const banExpiry = getBanExpiry(data, now);
+        const expiredBan = (data.banned === true || data.bannedUntil != null) && banExpiry <= now;
+        const previousAttempts = Array.isArray(data.recentAttempts)
+            ? data.recentAttempts
+            : Array.isArray(data.recentFailures) ? data.recentFailures : [];
+        const recentAttempts = (expiredBan ? [] : previousAttempts)
+            .filter((timestamp) => Number.isFinite(timestamp) && timestamp > now - RATE_LIMIT_WINDOW_MS && timestamp <= now);
+        if (recentAttempts.length >= FAILED_ATTEMPTS_PER_MINUTE) return { rateLimited: true };
+
+        recentAttempts.push(now);
+        const failureWindowStart = Number(data.failureWindowStartedAt);
+        const resetFailureWindow = expiredBan || !Number.isFinite(failureWindowStart) ||
+            failureWindowStart <= now - FAILED_ATTEMPTS_WINDOW_MS;
+        const update = {
+            recentAttempts,
+            failedAttempts: resetFailureWindow ? 0 : Math.max(0, Number(data.failedAttempts) || 0),
+            failureWindowStartedAt: resetFailureWindow ? now : failureWindowStart,
+            updatedAt: FieldValue.serverTimestamp()
+        };
+        if (banExpiry > now && !timestampToMillis(data.bannedUntil)) {
+            update.bannedUntil = Timestamp.fromMillis(banExpiry);
+        }
+        if (expiredBan) {
+            update.banned = false;
+            update.bannedUntil = null;
+            update.ipAddress = null;
+        }
+        transaction.set(ref, update, { merge: true });
+        return { allowed: true };
+    });
 }
 
-function getBanExpiry(data, now) {
-    const explicitExpiry = timestampToMillis(data.bannedUntil);
-    if (explicitExpiry) return explicitExpiry;
-    if (data.banned === true) {
-        const lastUpdated = timestampToMillis(data.updatedAt);
-        return lastUpdated ? lastUpdated + BAN_DURATION_MS : now + BAN_DURATION_MS;
-    }
-    return 0;
-}
-
-async function recordFailedAttempt(db, ipHash, ipAddress) {
+async function recordFailedAttempt(db, ipHash, ipAddress, exemptBan) {
     const ref = db.collection("rate_limits").doc(ipHash);
     return db.runTransaction(async (transaction) => {
         const snapshot = await transaction.get(ref);
         const data = snapshot.exists ? snapshot.data() : {};
         const now = Date.now();
         const bannedUntil = getBanExpiry(data, now);
-        if (bannedUntil > now) return { banned: true, bannedUntil };
+        if (bannedUntil > now) return exemptBan ? { banned: false } : { banned: true, bannedUntil };
 
-        const resetExpiredBan = data.banned === true || data.bannedUntil != null;
-        const recentFailures = (resetExpiredBan ? [] : Array.isArray(data.recentFailures) ? data.recentFailures : [])
-            .filter((timestamp) => Number.isFinite(timestamp) && timestamp > now - FAILURE_WINDOW_MS && timestamp <= now);
-        if (recentFailures.length >= FAILED_ATTEMPTS_PER_MINUTE) {
-            return { rateLimited: true };
-        }
-
-        recentFailures.push(now);
-        const failedAttempts = (resetExpiredBan ? 0 : Math.max(0, Number(data.failedAttempts) || 0)) + 1;
+        const failureWindowStart = Number(data.failureWindowStartedAt);
+        const resetFailureWindow = !Number.isFinite(failureWindowStart) ||
+            failureWindowStart <= now - FAILED_ATTEMPTS_WINDOW_MS;
+        const failedAttempts = (resetFailureWindow ? 0 : Math.max(0, Number(data.failedAttempts) || 0)) + 1;
         const banned = failedAttempts >= TOTAL_FAILURES_BEFORE_BAN;
         const update = {
-            recentFailures,
             failedAttempts,
+            failureWindowStartedAt: resetFailureWindow ? now : failureWindowStart,
             banned,
             bannedUntil: banned ? Timestamp.fromMillis(now + BAN_DURATION_MS) : null,
             updatedAt: FieldValue.serverTimestamp()
         };
         if (banned) update.ipAddress = ipAddress;
-        else if (resetExpiredBan) update.ipAddress = null;
         transaction.set(ref, update, { merge: true });
         return { banned, bannedUntil: banned ? now + BAN_DURATION_MS : 0 };
     });
 }
 
-async function rejectFailedAttempt(db, ipHash, ipAddress, res) {
-    const outcome = await recordFailedAttempt(db, ipHash, ipAddress);
+async function rejectFailedAttempt(db, ipHash, ipAddress, res, exemptBan) {
+    const outcome = await recordFailedAttempt(db, ipHash, ipAddress, exemptBan);
     if (outcome.banned) {
         return res.status(403).json({ error: BANNED_MESSAGE, bannedUntil: outcome.bannedUntil });
     }
-    if (outcome.rateLimited) {
-        return res.status(429).json({ error: RATE_LIMIT_MESSAGE });
-    }
     return res.status(401).json({ error: "Lisans doğrulanamadı." });
+}
+
+async function clearFailedAttempts(db, ipHash) {
+    const ref = db.collection("rate_limits").doc(ipHash);
+    await db.runTransaction(async (transaction) => {
+        const snapshot = await transaction.get(ref);
+        if (!snapshot.exists) return;
+        transaction.set(ref, {
+            failedAttempts: 0,
+            failureWindowStartedAt: Date.now(),
+            updatedAt: FieldValue.serverTimestamp()
+        }, { merge: true });
+    });
 }
 
 function isRecord(value) {
@@ -220,22 +252,8 @@ async function activateTemporaryLicense(db, hash, deviceId, userName, deviceHint
         result = await db.runTransaction(async (transaction) => {
             const snapshot = await transaction.get(ref);
             const now = Date.now();
-            let data;
-
-            if (!snapshot.exists) {
-                if (hash !== DEFAULT_TEMP_KEY_HASH) return null;
-                data = {
-                    codeLabel: "KTU-5353-5353",
-                    maxUses: 70,
-                    durationHours: 24,
-                    usedCount: 0,
-                    usedDevices: [],
-                    active: true,
-                    createdAtMs: now
-                };
-            } else {
-                data = snapshot.data();
-            }
+            if (!snapshot.exists) return null;
+            const data = snapshot.data();
 
             if (data.active === false || (data.expiresAtMs && now >= Number(data.expiresAtMs))) {
                 return null;
@@ -267,7 +285,7 @@ async function activateTemporaryLicense(db, hash, deviceId, userName, deviceHint
 
             transaction.set(ref, {
                 ...data,
-                codeLabel: data.codeLabel || (hash === DEFAULT_TEMP_KEY_HASH ? "KTU-5353-5353" : ""),
+                codeLabel: data.codeLabel || "",
                 maxUses,
                 durationHours,
                 usedCount: usedCount + 1,
@@ -283,7 +301,7 @@ async function activateTemporaryLicense(db, hash, deviceId, userName, deviceHint
                 isTemp: true,
                 expiresAt,
                 durationHours,
-                codeLabel: data.codeLabel || (hash === DEFAULT_TEMP_KEY_HASH ? "KTU-5353-5353" : ""),
+                codeLabel: data.codeLabel || "",
                 isGoogleLinked: !!uid
             };
         });
@@ -432,8 +450,24 @@ async function updateLicenseProfile(db, license, deviceId, userName) {
 
 async function getCourseContent(db) {
     const snapshot = await db.collection("course_content").get();
+    const customLessonsSnapshot = await db.collection("custom_lessons").orderBy("createdAt", "asc").get();
     const datasets = Object.create(null);
     const lessons = [];
+    const customLessons = customLessonsSnapshot.docs.map((document) => {
+        const value = document.data();
+        return {
+            cloudDocId: document.id,
+            id: `cl-${document.id}`,
+            title: typeof value.title === "string" ? value.title : "",
+            tag: typeof value.tag === "string" ? value.tag : "",
+            weekId: typeof value.weekId === "string" ? value.weekId : "w1-2",
+            order: typeof value.order === "string" || typeof value.order === "number" ? value.order : "",
+            summary: typeof value.summary === "string" ? value.summary : "",
+            code: typeof value.code === "string" ? value.code : "",
+            output: typeof value.output === "string" ? value.output : "",
+            notes: Array.isArray(value.notes) ? value.notes.filter((note) => typeof note === "string") : []
+        };
+    });
 
     snapshot.forEach((document) => {
         const value = document.data();
@@ -467,7 +501,7 @@ async function getCourseContent(db) {
         String(a.order || "").localeCompare(String(b.order || ""), undefined, { numeric: true }) ||
         String(a.id).localeCompare(String(b.id))
     );
-    return { datasets, lessons };
+    return { datasets, lessons, customLessons };
 }
 
 function getDemoCourseContent(content) {
@@ -495,7 +529,8 @@ function getDemoCourseContent(content) {
                     : []
             }
         },
-        lessons: [lessons[0]]
+        lessons: [lessons[0]],
+        customLessons: []
     };
 }
 
@@ -514,31 +549,25 @@ async function getCachedDemoContent(db) {
 
 export default async function contentHandler(req, res) {
     res.setHeader("Cache-Control", "no-store");
-    const body = req.method === "POST" ? parseBody(req) : null;
+    if (req.method !== "POST") {
+        res.setHeader("Allow", "POST");
+        return res.status(405).json({ error: "Yalnızca POST istekleri desteklenir." });
+    }
+
+    const body = parseBody(req);
+    if (!isRecord(body)) return res.status(400).json({ error: "Geçersiz JSON gövdesi." });
+
     const hasLicenseKey = !!(body && Object.prototype.hasOwnProperty.call(body, "licenseKey"));
     const hasLicenseHash = !!(body && Object.prototype.hasOwnProperty.call(body, "licenseHash"));
-    let demoConfig = { enabled: false, hash: "" };
-    if (req.method === "POST") {
-        try {
-            demoConfig = getDemoKeyConfig();
-        } catch (error) {
-            console.error("Demo license configuration is invalid:", error.message);
-            return res.status(500).json({ error: "Deneme lisansı yapılandırması eksik." });
-        }
+    let demoConfig;
+    try {
+        demoConfig = getDemoKeyConfig();
+    } catch (error) {
+        console.error("Demo license configuration is invalid:", error.message);
+        return res.status(500).json({ error: "Deneme lisansı yapılandırması eksik." });
     }
 
     const candidateDeviceId = body && typeof body.deviceId === "string" ? body.deviceId : "";
-    let submittedHash = "";
-    if (body && hasLicenseKey !== hasLicenseHash && /^[A-Za-z0-9_-]{6,100}$/.test(candidateDeviceId)) {
-        if (hasLicenseKey && typeof body.licenseKey === "string") {
-            const key = body.licenseKey.trim().toUpperCase();
-            if (key && key.length <= 128) submittedHash = sha256(key);
-        } else if (hasLicenseHash && typeof body.licenseHash === "string") {
-            const hash = body.licenseHash.trim().toLowerCase();
-            if (/^[a-f0-9]{64}$/.test(hash)) submittedHash = hash;
-        }
-    }
-
     const clientIp = getClientIp(req);
     if (!clientIp) {
         return res.status(500).json({ error: "İstemci IP adresi belirlenemedi." });
@@ -548,19 +577,25 @@ export default async function contentHandler(req, res) {
     let db;
     try {
         db = getDatabase();
-        if (await isIpBanned(db, ipHash)) {
-            return res.status(403).json({ error: BANNED_MESSAGE });
+        const rateLimit = await checkRateLimitAttempt(db, ipHash);
+        if (rateLimit.rateLimited) {
+            return res.status(429).json({ error: RATE_LIMIT_MESSAGE });
         }
     } catch (error) {
-        console.error("Rate limit lookup failed:", error.code || error.message);
+        console.error("Rate limit recording failed:", error.code || error.message);
         return res.status(500).json({ error: "İçerik servisi şu anda kullanılamıyor." });
     }
 
-    if (req.method !== "POST") {
-        res.setHeader("Allow", "POST");
-        return res.status(405).json({ error: "Yalnızca POST istekleri desteklenir." });
+    let submittedHash = "";
+    if (hasLicenseKey !== hasLicenseHash && /^[A-Za-z0-9_-]{6,100}$/.test(candidateDeviceId)) {
+        if (hasLicenseKey && typeof body.licenseKey === "string") {
+            const key = body.licenseKey.trim().toUpperCase();
+            if (key && key.length <= 128) submittedHash = sha256(key);
+        } else if (hasLicenseHash && typeof body.licenseHash === "string") {
+            const hash = body.licenseHash.trim().toLowerCase();
+            if (/^[a-f0-9]{64}$/.test(hash)) submittedHash = hash;
+        }
     }
-    if (!body) return res.status(400).json({ error: "Geçersiz JSON gövdesi." });
 
     let uid = "";
     try {
@@ -580,12 +615,29 @@ export default async function contentHandler(req, res) {
         return res.status(401).json({ error: "Google oturumu doğrulanamadı." });
     }
 
-    if (demoConfig.hash && submittedHash === demoConfig.hash) {
+    const isDemoCandidate = !!(demoConfig.hash && submittedHash === demoConfig.hash);
+    if (isDemoCandidate) {
+        if (!uid) {
+            try {
+                if (await isIpBanned(db, ipHash)) {
+                    return res.status(403).json({ error: BANNED_MESSAGE });
+                }
+            } catch (error) {
+                console.error("IP ban lookup failed:", error.code || error.message);
+                return res.status(500).json({ error: "İçerik servisi şu anda kullanılamıyor." });
+            }
+        }
         if (!demoConfig.enabled) {
             return res.status(401).json({ error: "Deneme modu şu anda kapalı." });
         }
 
         const license = { licenseHash: demoConfig.hash, isTemp: false, isDemo: true };
+        try {
+            await clearFailedAttempts(db, ipHash);
+        } catch (error) {
+            console.error("Successful demo login could not reset failures:", error.code || error.message);
+            return res.status(500).json({ error: "İçerik servisi şu anda kullanılamıyor." });
+        }
         if (body.validateOnly === true) {
             return res.status(200).json({ ok: true, valid: true, ...license });
         }
@@ -600,7 +652,29 @@ export default async function contentHandler(req, res) {
 
     const deviceId = typeof body.deviceId === "string" ? body.deviceId : "";
     if (!/^[A-Za-z0-9_-]{6,100}$/.test(deviceId)) {
+        if (!uid) {
+            try {
+                if (await isIpBanned(db, ipHash)) {
+                    return res.status(403).json({ error: BANNED_MESSAGE });
+                }
+            } catch (error) {
+                console.error("IP ban lookup failed:", error.code || error.message);
+                return res.status(500).json({ error: "İçerik servisi şu anda kullanılamıyor." });
+            }
+        }
         return res.status(400).json({ error: "Geçersiz cihaz kimliği." });
+    }
+
+    if (body.accountLookup === true && !uid) {
+        try {
+            if (await isIpBanned(db, ipHash)) {
+                return res.status(403).json({ error: BANNED_MESSAGE });
+            }
+        } catch (error) {
+            console.error("IP ban lookup failed:", error.code || error.message);
+            return res.status(500).json({ error: "İçerik servisi şu anda kullanılamıyor." });
+        }
+        return res.status(401).json({ error: "Google ile giriş yapmanız gerekiyor." });
     }
 
     let validKeyHashes;
@@ -611,25 +685,53 @@ export default async function contentHandler(req, res) {
         return res.status(500).json({ error: "Lisans servisi yapılandırması eksik." });
     }
 
-    if (body.accountLookup === true && !uid) {
-        return res.status(401).json({ error: "Google ile giriş yapmanız gerekiyor." });
-    }
-
+    let accountLicense = null;
     if (uid) {
         try {
-            const accountLicense = await findAccountLicense(db, uid, deviceId, validKeyHashes);
-            if (accountLicense) {
-                if (body.updateProfile === true && typeof body.userName === "string") {
-                    await updateLicenseProfile(db, accountLicense, deviceId, body.userName.slice(0, 40));
-                }
-                if (body.validateOnly === true) {
-                    return res.status(200).json({ ok: true, valid: true, ...accountLicense });
-                }
-                const content = await getCourseContent(db);
-                return res.status(200).json({ ok: true, ...accountLicense, content });
-            }
+            accountLicense = await findAccountLicense(db, uid, deviceId, validKeyHashes);
         } catch (error) {
             console.error("Google account license lookup failed:", error.code || error.message);
+            return res.status(500).json({ error: "Lisans hesabı şu anda doğrulanamıyor." });
+        }
+    }
+
+    let storedLicense = null;
+    if (!accountLicense && hasLicenseHash && typeof body.licenseHash === "string") {
+        const hash = body.licenseHash.trim().toLowerCase();
+        if (/^[a-f0-9]{64}$/.test(hash)) {
+            try {
+                storedLicense = await validateStoredLicense(db, hash, deviceId, validKeyHashes, uid);
+            } catch (error) {
+                console.error("Stored license lookup failed:", error.code || error.message);
+                return res.status(500).json({ error: "Lisans servisi şu anda kullanılamıyor." });
+            }
+        }
+    }
+
+    if (!uid && !accountLicense && !storedLicense) {
+        try {
+            if (await isIpBanned(db, ipHash)) {
+                return res.status(403).json({ error: BANNED_MESSAGE });
+            }
+        } catch (error) {
+            console.error("IP ban lookup failed:", error.code || error.message);
+            return res.status(500).json({ error: "İçerik servisi şu anda kullanılamıyor." });
+        }
+    }
+
+    if (accountLicense) {
+        try {
+            await clearFailedAttempts(db, ipHash);
+            if (body.updateProfile === true && typeof body.userName === "string") {
+                await updateLicenseProfile(db, accountLicense, deviceId, body.userName.slice(0, 40));
+            }
+            if (body.validateOnly === true) {
+                return res.status(200).json({ ok: true, valid: true, ...accountLicense });
+            }
+            const content = await getCourseContent(db);
+            return res.status(200).json({ ok: true, ...accountLicense, content });
+        } catch (error) {
+            console.error("Google account license request failed:", error.code || error.message);
             return res.status(500).json({ error: "Lisans hesabı şu anda doğrulanamıyor." });
         }
     }
@@ -652,19 +754,19 @@ export default async function contentHandler(req, res) {
     let storedHash = "";
     if (hasLicenseKey) {
         if (typeof body.licenseKey !== "string") {
-            return rejectFailedAttempt(db, ipHash, clientIp, res);
+            return rejectFailedAttempt(db, ipHash, clientIp, res, !!uid);
         }
         rawKey = body.licenseKey.trim().toUpperCase();
         if (!rawKey || rawKey.length > 128) {
-            return rejectFailedAttempt(db, ipHash, clientIp, res);
+            return rejectFailedAttempt(db, ipHash, clientIp, res, !!uid);
         }
     } else {
         if (typeof body.licenseHash !== "string") {
-            return rejectFailedAttempt(db, ipHash, clientIp, res);
+            return rejectFailedAttempt(db, ipHash, clientIp, res, !!uid);
         }
         storedHash = body.licenseHash.trim().toLowerCase();
         if (!/^[a-f0-9]{64}$/.test(storedHash)) {
-            return rejectFailedAttempt(db, ipHash, clientIp, res);
+            return rejectFailedAttempt(db, ipHash, clientIp, res, !!uid);
         }
     }
 
@@ -674,7 +776,7 @@ export default async function contentHandler(req, res) {
         if (rawKey) {
             const hash = sha256(rawKey);
             const tempSnapshot = await db.collection("temp_keys").doc(hash).get();
-            if (tempSnapshot.exists || hash === DEFAULT_TEMP_KEY_HASH) {
+            if (tempSnapshot.exists) {
                 license = await activateTemporaryLicense(
                     db,
                     hash,
@@ -705,10 +807,11 @@ export default async function contentHandler(req, res) {
                 if (activated) license = { licenseHash: hash, isTemp: false, isGoogleLinked: !!uid };
             }
         } else {
-            license = await validateStoredLicense(db, storedHash, deviceId, validKeyHashes, uid);
+            license = storedLicense;
         }
 
-        if (!license) return rejectFailedAttempt(db, ipHash, clientIp, res);
+        if (!license) return rejectFailedAttempt(db, ipHash, clientIp, res, !!uid);
+        await clearFailedAttempts(db, ipHash);
         if (body.updateProfile === true && typeof body.userName === "string") {
             await updateLicenseProfile(db, license, deviceId, body.userName.slice(0, 40));
         }
