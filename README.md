@@ -1,3 +1,5 @@
+[![Vercel](https://img.shields.io/badge/vercel-live-black?logo=vercel)](https://ktu-csharp.vercel.app/)
+
 # KTÜ Bilgisayar Programcılığı — C# Lecture Notes Platform
 
 A self-built, license-gated study platform for the "Programming Fundamentals" (C#) course at Karadeniz Technical University — weekly lessons, coding exercises with an in-browser output simulator, quizzes, and exam prep, backed by Firebase and secured through a server-enforced license system.
