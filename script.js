@@ -7148,7 +7148,7 @@ if (durum == "Aktif")
             });
 
             document.getElementById("close-key-modal-btn").addEventListener("click", () => {
-                if (state.guestMode) {
+                if (state.guestMode || demoMode) {
                     keyModal.classList.add("hidden");
                     keyModal.classList.remove("flex");
                 }
