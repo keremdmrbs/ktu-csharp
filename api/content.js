@@ -3,13 +3,14 @@
 const crypto = require("crypto");
 const net = require("net");
 const { cert, getApps, initializeApp } = require("firebase-admin/app");
-const { FieldValue, getFirestore } = require("firebase-admin/firestore");
+const { FieldValue, Timestamp, getFirestore } = require("firebase-admin/firestore");
 
 const FAILED_ATTEMPTS_PER_MINUTE = 3;
-const TOTAL_FAILURES_BEFORE_BAN = 10;
+const TOTAL_FAILURES_BEFORE_BAN = 15;
 const FAILURE_WINDOW_MS = 60 * 1000;
+const BAN_DURATION_MS = 24 * 60 * 60 * 1000;
 const RATE_LIMIT_MESSAGE = "Çok fazla deneme yaptınız, 1 dakika sonra tekrar deneyin.";
-const BANNED_MESSAGE = "Çok fazla başarısız deneme nedeniyle erişiminiz kalıcı olarak engellendi.";
+const BANNED_MESSAGE = "Çok fazla başarısız deneme nedeniyle erişiminiz 24 saat engellendi.";
 const DEFAULT_TEMP_KEY_HASH = "8224604a2b7c32a9d3124aa4d3b09c441fd837d75c102e9cb877c0c19d7098dc";
 const REQUIRED_DATASETS = [
     "OFFICIAL_COURSE_EXAMS",
@@ -85,41 +86,91 @@ function getClientIp(req) {
 }
 
 async function isIpBanned(db, ipHash) {
-    const snapshot = await db.collection("rate_limits").doc(ipHash).get();
-    return snapshot.exists && snapshot.data().banned === true;
+    const ref = db.collection("rate_limits").doc(ipHash);
+    return db.runTransaction(async (transaction) => {
+        const snapshot = await transaction.get(ref);
+        if (!snapshot.exists) return false;
+
+        const data = snapshot.data();
+        const now = Date.now();
+        const bannedUntil = getBanExpiry(data, now);
+        if (bannedUntil > now) {
+            if (!timestampToMillis(data.bannedUntil)) {
+                transaction.set(ref, {
+                    banned: true,
+                    bannedUntil: Timestamp.fromMillis(bannedUntil)
+                }, { merge: true });
+            }
+            return true;
+        }
+
+        if (data.banned === true || data.bannedUntil != null) {
+            transaction.set(ref, {
+                banned: false,
+                bannedUntil: null,
+                failedAttempts: 0,
+                recentFailures: [],
+                ipAddress: null,
+                updatedAt: FieldValue.serverTimestamp()
+            }, { merge: true });
+        }
+        return false;
+    });
 }
 
-async function recordFailedAttempt(db, ipHash) {
+function timestampToMillis(value) {
+    if (value && typeof value.toMillis === "function") return value.toMillis();
+    if (value instanceof Date) return value.getTime();
+    return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
+function getBanExpiry(data, now) {
+    const explicitExpiry = timestampToMillis(data.bannedUntil);
+    if (explicitExpiry) return explicitExpiry;
+    if (data.banned === true) {
+        const lastUpdated = timestampToMillis(data.updatedAt);
+        return lastUpdated ? lastUpdated + BAN_DURATION_MS : now + BAN_DURATION_MS;
+    }
+    return 0;
+}
+
+async function recordFailedAttempt(db, ipHash, ipAddress) {
     const ref = db.collection("rate_limits").doc(ipHash);
     return db.runTransaction(async (transaction) => {
         const snapshot = await transaction.get(ref);
         const data = snapshot.exists ? snapshot.data() : {};
-        if (data.banned === true) return { banned: true };
-
         const now = Date.now();
-        const recentFailures = (Array.isArray(data.recentFailures) ? data.recentFailures : [])
+        const bannedUntil = getBanExpiry(data, now);
+        if (bannedUntil > now) return { banned: true, bannedUntil };
+
+        const resetExpiredBan = data.banned === true || data.bannedUntil != null;
+        const recentFailures = (resetExpiredBan ? [] : Array.isArray(data.recentFailures) ? data.recentFailures : [])
             .filter((timestamp) => Number.isFinite(timestamp) && timestamp > now - FAILURE_WINDOW_MS && timestamp <= now);
         if (recentFailures.length >= FAILED_ATTEMPTS_PER_MINUTE) {
             return { rateLimited: true };
         }
 
         recentFailures.push(now);
-        const failedAttempts = Math.max(0, Number(data.failedAttempts) || 0) + 1;
+        const failedAttempts = (resetExpiredBan ? 0 : Math.max(0, Number(data.failedAttempts) || 0)) + 1;
         const banned = failedAttempts >= TOTAL_FAILURES_BEFORE_BAN;
-        transaction.set(ref, {
+        const update = {
             recentFailures,
             failedAttempts,
             banned,
+            bannedUntil: banned ? Timestamp.fromMillis(now + BAN_DURATION_MS) : null,
             updatedAt: FieldValue.serverTimestamp()
-        }, { merge: true });
-        return { banned };
+        };
+        if (banned) update.ipAddress = ipAddress;
+        else if (resetExpiredBan) update.ipAddress = null;
+        transaction.set(ref, update, { merge: true });
+        return { banned, bannedUntil: banned ? now + BAN_DURATION_MS : 0 };
     });
 }
 
-async function rejectFailedAttempt(db, ipHash, res) {
-    const outcome = await recordFailedAttempt(db, ipHash);
+async function rejectFailedAttempt(db, ipHash, ipAddress, res) {
+    const outcome = await recordFailedAttempt(db, ipHash, ipAddress);
     if (outcome.banned) {
-        return res.status(403).json({ error: BANNED_MESSAGE });
+        return res.status(403).json({ error: BANNED_MESSAGE, bannedUntil: outcome.bannedUntil });
     }
     if (outcome.rateLimited) {
         return res.status(429).json({ error: RATE_LIMIT_MESSAGE });
@@ -329,19 +380,19 @@ module.exports = async function contentHandler(req, res) {
     let storedHash = "";
     if (hasLicenseKey) {
         if (typeof body.licenseKey !== "string") {
-            return rejectFailedAttempt(db, ipHash, res);
+            return rejectFailedAttempt(db, ipHash, clientIp, res);
         }
         rawKey = body.licenseKey.trim().toUpperCase();
         if (!rawKey || rawKey.length > 128) {
-            return rejectFailedAttempt(db, ipHash, res);
+            return rejectFailedAttempt(db, ipHash, clientIp, res);
         }
     } else {
         if (typeof body.licenseHash !== "string") {
-            return rejectFailedAttempt(db, ipHash, res);
+            return rejectFailedAttempt(db, ipHash, clientIp, res);
         }
         storedHash = body.licenseHash.trim().toLowerCase();
         if (!/^[a-f0-9]{64}$/.test(storedHash)) {
-            return rejectFailedAttempt(db, ipHash, res);
+            return rejectFailedAttempt(db, ipHash, clientIp, res);
         }
     }
 
@@ -383,7 +434,7 @@ module.exports = async function contentHandler(req, res) {
             license = await validateStoredLicense(db, storedHash, deviceId, validKeyHashes);
         }
 
-        if (!license) return rejectFailedAttempt(db, ipHash, res);
+        if (!license) return rejectFailedAttempt(db, ipHash, clientIp, res);
         if (body.updateProfile === true && typeof body.userName === "string") {
             const userName = body.userName.slice(0, 40);
             try {

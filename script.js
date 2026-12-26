@@ -1683,7 +1683,7 @@ class Program
                     message: response.status === 429
                         ? "Çok fazla deneme yaptınız, 1 dakika sonra tekrar deneyin."
                         : response.status === 403
-                            ? "Çok fazla başarısız deneme nedeniyle erişiminiz kalıcı olarak engellendi."
+                            ? "Çok fazla başarısız deneme nedeniyle erişiminiz 24 saat engellendi."
                             : result.error || "Lisans doğrulanamadı."
                 };
             }
@@ -5148,7 +5148,9 @@ if (durum == "Aktif")
         let CURRENT_COURSES = OFFICIAL_COURSE_EXAMS;
         let adminOpen = false;
         let adminKeys = [];
+        let adminRateLimits = [];
         let unsubAdminKeys = null;
+        let unsubAdminRateLimits = null;
         let unsubAdminTempKeys = null;
         let adminPresence = [];
         let unsubAdminPresence = null;
@@ -5253,6 +5255,17 @@ if (durum == "Aktif")
             if (message) showToast(message, true);
         }
 
+        function suspendForIpBan(message) {
+            storedLicenseVerificationId++;
+            stopLicenseWatch();
+            licenseVerified = false;
+            // Keep persisted license data so it can be restored after the IP ban expires.
+            clearCourseContent();
+            document.body.classList.add("content-locked");
+            refreshAllViews();
+            if (message) showToast(message, true);
+        }
+
         async function restoreStoredLicense() {
             if (!state.authorized) return;
             const verificationId = ++storedLicenseVerificationId;
@@ -5277,7 +5290,7 @@ if (durum == "Aktif")
                 if (verificationId !== storedLicenseVerificationId) return;
                 if (!result.ok) {
                     if (result.status === 403) {
-                        rejectStoredLicense(result.message, true);
+                        suspendForIpBan(result.message);
                     } else if (result.status === 429) {
                         rejectStoredLicense(result.message, false);
                     } else if (result.status === 401) {
@@ -5345,7 +5358,7 @@ if (durum == "Aktif")
                     });
                     if (generation !== licenseWatchGeneration) return;
                     if (!result.ok && result.status === 403) {
-                        rejectStoredLicense(result.message, true);
+                        suspendForIpBan(result.message);
                     } else if (!result.ok && result.status === 429) {
                         showToast(result.message, true);
                     } else if (!result.ok && result.status === 401) {
@@ -5379,7 +5392,7 @@ if (durum == "Aktif")
             }).then((result) => {
                 if (verificationId !== storedLicenseVerificationId) return;
                 if (!result.ok && result.status === 403) {
-                    rejectStoredLicense(result.message, true);
+                    suspendForIpBan(result.message);
                 } else if (!result.ok && result.status === 429) {
                     showToast(result.message, true);
                 } else if (!result.ok && result.status === 401) {
@@ -5682,6 +5695,7 @@ if (durum == "Aktif")
                     <button data-act="save-exams" class="${BT}bg-sky-500 text-slate-950">Sınav Tarihlerini Kaydet</button>`)}
                   ${sect("Lisans Anahtarları", `<p id="admin-keys-sum" class="text-xs text-slate-400"></p><div id="admin-keys" class="space-y-2"></div>
                     <p class="text-[11px] text-slate-500">Kapat: erişim açık cihazlarda da anında kilitlenir. Sıfırla: anahtar tekrar 1 kez kullanılabilir olur.</p>`)}
+                  ${sect("IP Engellemeleri", `<p id="admin-rate-limits-sum" class="text-xs text-slate-400"></p><div id="admin-rate-limits" class="space-y-2"></div>`)}
                   ${sect("Kurulum", `
                     <p class="text-xs text-slate-300">Giriş yaptığın hesabın UID'si (Firestore kurallarında kullanılacak):</p>
                     <code id="admin-uid" class="block text-xs p-2 rounded-lg bg-black/40 break-all select-all"></code>
@@ -5798,6 +5812,13 @@ if (durum == "Aktif")
                         const k = adminKeys.find((x) => x.id === id);
                         const note = prompt("Bu anahtar kimde? (not)", (k && k.note) || "");
                         if (note !== null) await updateDoc(doc(db, "access_keys", id), { note: note.trim() });
+                    } else if (act === "rate-unban") {
+                        if (!/^(?:[a-f0-9]{64}|[0-9a-f:.]+)$/i.test(id || "")) {
+                            showToast("IP engel kaydı geçersiz.", true);
+                            return;
+                        }
+                        await deleteDoc(doc(db, "rate_limits", id));
+                        showToast("IP engeli kaldırıldı ve başarısız deneme sayacı sıfırlandı.", true);
                     } else if (act === "seed") {
                         if (!confirm("Sitedeki mevcut bildirimler ve sınav takvimi Firestore'a yazılsın mı?")) return;
                         for (let i = 0; i < BUILTIN_NOTIFICATIONS.length; i++) {
@@ -5903,12 +5924,15 @@ if (durum == "Aktif")
                 A("admin-panel").classList.toggle("hidden", !user);
                 A("admin-logout").classList.toggle("hidden", !user);
                 if (unsubAdminKeys) { unsubAdminKeys(); unsubAdminKeys = null; }
+                if (unsubAdminRateLimits) { unsubAdminRateLimits(); unsubAdminRateLimits = null; }
                 if (unsubAdminTempKeys) { unsubAdminTempKeys(); unsubAdminTempKeys = null; }
                 if (unsubAdminPresence) { unsubAdminPresence(); unsubAdminPresence = null; }
                 if (adminPresenceTimer) { clearInterval(adminPresenceTimer); adminPresenceTimer = null; }
                 if (!user) {
+                    adminRateLimits = [];
                     CLOUD_TEMP_KEYS = {};
                     renderAdminTempKeys();
+                    renderAdminRateLimits();
                     return;
                 }
                 startAdminPresence();
@@ -5930,6 +5954,14 @@ if (durum == "Aktif")
                     if (adminOpen) renderAdminTempKeys();
                 }, (error) => {
                     console.error("Yönetici geçici anahtarları okunamadı:", error);
+                });
+                unsubAdminRateLimits = onSnapshot(collection(db, "rate_limits"), (snap) => {
+                    adminRateLimits = snap.docs.map((document) => ({ ...document.data(), id: document.id }));
+                    renderAdminRateLimits();
+                }, (error) => {
+                    console.error("Yönetici IP engel kayıtları okunamadı:", error);
+                    const list = A("admin-rate-limits");
+                    if (list) list.innerHTML = `<p class="text-xs text-rose-300">IP engel kayıtları okunamadı (${escapeHtml(error.code || "")}).</p>`;
                 });
             });
         }
@@ -5958,6 +5990,43 @@ if (durum == "Aktif")
                       <input data-c="${ci}" data-e="${ei}" data-f="r" value="${escapeHtml(x.room || "")}" placeholder="Salon" class="${IN}">
                     </div>`).join("")}
                 </div>`).join("");
+        }
+
+        function renderAdminRateLimits() {
+            const summary = A("admin-rate-limits-sum");
+            const list = A("admin-rate-limits");
+            if (!summary || !list) return;
+
+            const timestampMs = (value) => {
+                if (value && typeof value.toMillis === "function") return value.toMillis();
+                if (value && typeof value.toDate === "function") return value.toDate().getTime();
+                if (value instanceof Date) return value.getTime();
+                return 0;
+            };
+            const now = Date.now();
+            const rows = adminRateLimits.map((record) => {
+                let bannedUntil = timestampMs(record.bannedUntil);
+                if (!bannedUntil && record.banned === true) {
+                    const lastUpdated = timestampMs(record.updatedAt);
+                    bannedUntil = lastUpdated ? lastUpdated + 24 * 60 * 60 * 1000 : now + 24 * 60 * 60 * 1000;
+                }
+                return { ...record, bannedUntilMs: bannedUntil };
+            }).filter((record) => record.banned === true && record.bannedUntilMs > now)
+                .sort((a, b) => a.bannedUntilMs - b.bannedUntilMs);
+
+            summary.textContent = `${rows.length} aktif IP engeli`;
+            list.innerHTML = rows.length ? rows.map((record) => {
+                const expiry = new Date(record.bannedUntilMs).toLocaleString("tr-TR");
+                const ip = record.ipAddress || record.ip || `IP özeti: ${record.id}`;
+                return `
+                <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-black/30 text-xs">
+                  <div class="min-w-0 space-y-1">
+                    <code class="block break-all text-slate-200">${escapeHtml(ip)}</code>
+                    <div class="text-slate-400">${Number(record.failedAttempts) || 0} başarısız deneme • Engel bitişi: ${escapeHtml(expiry)}</div>
+                  </div>
+                  <button data-act="rate-unban" data-id="${escapeHtml(record.id)}" class="${BT}bg-emerald-500/20 text-emerald-300 shrink-0">Engeli Kaldır</button>
+                </div>`;
+            }).join("") : `<p class="text-xs text-slate-400">Aktif IP engeli bulunmuyor.</p>`;
         }
 
         function renderAdminKeys() {
@@ -6847,7 +6916,10 @@ if (durum == "Aktif")
                 }
             }, 1000);
             setInterval(() => {
-                if (adminOpen) renderAdminTempKeys();
+                if (adminOpen) {
+                    renderAdminTempKeys();
+                    renderAdminRateLimits();
+                }
             }, 15000);
 
             if (window.location.hash === "#sinav-takvimi") {
