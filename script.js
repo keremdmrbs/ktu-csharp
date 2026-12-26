@@ -12,6 +12,8 @@ let FLASHCARDS = {};
 let PRACTICE_TASKS = {};
 let COURSE_LESSONS = [];
 let licenseVerified = false;
+let demoMode = false;
+const DEMO_WEEK_ID = "w1-2";
 let cloudExamCourses = null;
 let storedLicenseVerificationId = 0;
 
@@ -1725,6 +1727,7 @@ class Program
         let state = {
             authorized: false,
             guestMode: false,
+            demoMode: false,
             isTempLicense: false,
             tempExpiresAt: 0,
             tempKeyHash: "",
@@ -1815,6 +1818,7 @@ class Program
                     state.authorized = true;
                     state.guestMode = false;
                 }
+                demoMode = state.authorized && state.demoMode === true;
                 if (!Array.isArray(state.usedTempKeyHashes)) state.usedTempKeyHashes = [];
                 // v13.1'deki eski paketleri Klasik Neon Stüdyo altına taşı
                 if (state.pack === "space") { state.pack = "classic"; saveState(); }
@@ -1862,6 +1866,7 @@ class Program
 
         function saveState() {
             try {
+                state.demoMode = demoMode;
                 localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(state));
                 if (state.authorized) {
                     localStorage.setItem(UNLOCK_STORAGE_KEY, "true");
@@ -1885,6 +1890,8 @@ class Program
                 storedLicenseVerificationId++;
                 stopLicenseWatch();
                 licenseVerified = false;
+                demoMode = false;
+                state.demoMode = false;
                 state.authorized = false;
                 state.isTempLicense = false;
                 state.tempExpiresAt = 0;
@@ -2328,7 +2335,27 @@ if (durum == "Aktif")
 
         function closeLicenseModalToGuest() {
             const keyModal = document.getElementById("key-modal");
+            if (state.authorized && demoMode) {
+                storedLicenseVerificationId++;
+                stopLicenseWatch();
+                licenseVerified = false;
+                state.authorized = false;
+                state.isTempLicense = false;
+                state.tempExpiresAt = 0;
+                state.tempKeyHash = "";
+                activeTempKeyLabel = "";
+                clearCourseContent();
+                try {
+                    localStorage.removeItem(UNLOCK_STORAGE_KEY);
+                    localStorage.removeItem(KEYHASH_KEY);
+                } catch (error) {
+                    console.warn("Lisans önbelleği temizlenemedi:", error);
+                }
+            }
+            demoMode = false;
+            state.demoMode = false;
             state.guestMode = true;
+            syncPublishedWeeks();
             saveState();
             document.body.classList.remove("content-locked");
             keyModal.classList.add("hidden");
@@ -2342,6 +2369,9 @@ if (durum == "Aktif")
             const dot = document.getElementById("nav-license-dot");
             const text = document.getElementById("nav-license-text");
             const guestBanner = document.getElementById("guest-banner");
+            const guestBannerTitle = document.getElementById("guest-banner-title");
+            const guestBannerDescription = document.getElementById("guest-banner-description");
+            const bannerActivateButton = document.getElementById("banner-activate-btn");
 
             const drawerPill = document.getElementById("drawer-license-pill");
             const drawerDesc = document.getElementById("drawer-license-desc");
@@ -2349,7 +2379,24 @@ if (durum == "Aktif")
             const nameBlock = document.getElementById("settings-name-block");
             const resetBlock = document.getElementById("settings-reset-block");
 
-            if (state.authorized && state.isTempLicense) {
+            if (state.authorized && demoMode) {
+                badge.className = "px-3 sm:px-3.5 py-2 rounded-xl text-[11px] font-mono font-semibold flex items-center gap-1.5 sm:gap-2 border transition cursor-default bg-sky-500/12 border-sky-400/35 text-sky-300";
+                dot.className = "w-2 h-2 rounded-full shrink-0 bg-sky-400";
+                text.textContent = "Deneme Modu";
+                badge.title = "Deneme erişimi: yalnızca ilk ders, kod görevleri ve testler açık.";
+                guestBannerTitle.textContent = "Deneme Modundasın:";
+                guestBannerDescription.textContent = "Yalnızca 1. haftanın 1. dersi, kod görevleri ve testleri açık.";
+                guestBanner.classList.remove("hidden");
+                bannerActivateButton.textContent = "Tam Lisans Al";
+
+                drawerPill.className = "text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/35 text-sky-300";
+                drawerPill.textContent = "Deneme Modu";
+                drawerDesc.textContent = "Deneme erişiminde yalnızca 1. haftanın 1. dersi, kod görevleri ve testleri açıktır.";
+                drawerBtn.classList.remove("hidden");
+                drawerBtn.textContent = "Tam Lisans Al";
+                nameBlock.classList.add("hidden");
+                resetBlock.classList.add("hidden");
+            } else if (state.authorized && state.isTempLicense) {
                 const remMs = Math.max(0, Number(state.tempExpiresAt || 0) - Date.now());
                 const remH = Math.floor(remMs / 3600000);
                 const remM = Math.floor((remMs % 3600000) / 60000);
@@ -2386,6 +2433,9 @@ if (durum == "Aktif")
                 dot.className = "w-2 h-2 rounded-full shrink-0 bg-amber-400 animate-pulse";
                 text.textContent = "Misafir Girişi";
                 badge.title = "Lisans anahtarı girerek tüm notları açmak için tıkla";
+                guestBannerTitle.textContent = "Misafir Önizleme Modundasın:";
+                guestBannerDescription.textContent = "Site arayüzünü inceleyebilirsin ancak ders notları ve sorular kilitlidir.";
+                bannerActivateButton.textContent = "Lisans Anahtarını Aktifleştir";
                 guestBanner.classList.remove("hidden");
 
                 drawerPill.className = "text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300";
@@ -4222,6 +4272,7 @@ if (durum == "Aktif")
         let activeWarningFirstLessonId = null;
 
         function checkAndShowWeekWarning(forceDemo = false) {
+            if (demoMode) return;
             if (!state.authorized && !forceDemo) return;
             if (!state.popupsEnabled && !forceDemo) return;
 
@@ -4885,6 +4936,14 @@ if (durum == "Aktif")
             { id: "w4", label: "4. Hafta", published: false },
             { id: "w5", label: "5. Hafta", published: true }
         ];
+        function syncPublishedWeeks() {
+            PUBLISHED_WEEKS = demoMode
+                ? [{
+                    id: DEMO_WEEK_ID,
+                    label: ALL_WEEKS.find((week) => week.id === DEMO_WEEK_ID)?.label || "1. ve 2. Hafta"
+                }]
+                : ALL_WEEKS.filter((week) => week.published);
+        }
         let weeksLoaded = false;
         let CLOUD_LESSONS = [];
 
@@ -4892,6 +4951,11 @@ if (durum == "Aktif")
             const safeName = (userName || "Kerem").replace(/[<>"]/g, "");
             const pub = new Set(PUBLISHED_WEEKS.map((w) => w.id));
             const base = getAllLessons(userName);
+            if (demoMode) {
+                return base.filter((lesson) =>
+                    (!lesson.weekId || lesson.weekId === DEMO_WEEK_ID) && lesson.extra !== true
+                ).slice(0, 1);
+            }
             const custom = CLOUD_LESSONS.map((cl, idx) => {
                 const orderNum = String(base.length + idx + 1).padStart(2, "0");
                 return {
@@ -4931,6 +4995,7 @@ if (durum == "Aktif")
 
         // Kullanıcı bir hafta seçtiyse o, seçmediyse yayınlanan en son hafta açılır.
         function getActiveWeekId() {
+            if (demoMode) return DEMO_WEEK_ID;
             const ids = PUBLISHED_WEEKS.map((w) => w.id);
             if (userPickedWeek && ids.includes(userPickedWeek)) return userPickedWeek;
             return ids.length ? ids[ids.length - 1] : null;
@@ -4966,6 +5031,7 @@ if (durum == "Aktif")
             return wid ? all.filter((l) => !l.weekId || l.weekId === wid) : all;
         }
         function setActiveWeek(id) {
+            if (demoMode && id !== DEMO_WEEK_ID) return;
             userPickedWeek = id;
             try { localStorage.setItem(ACTIVE_WEEK_KEY, id); } catch (e) {}
             getWeekProgress(id); // Eski hafta verisini koru; yeni hafta için boş kayıt oluştur.
@@ -5105,7 +5171,14 @@ if (durum == "Aktif")
 
         function renderWeekTabs() {
             const active = getActiveWeekId();
-            const html = ALL_WEEKS.map((w) => w.published
+            const visibleWeeks = demoMode
+                ? [{
+                    id: DEMO_WEEK_ID,
+                    label: ALL_WEEKS.find((week) => week.id === DEMO_WEEK_ID)?.label || "1. ve 2. Hafta",
+                    published: true
+                }]
+                : ALL_WEEKS;
+            const html = visibleWeeks.map((w) => w.published
                 ? `<button type="button" data-wk="${escapeHtml(w.id)}" aria-pressed="${w.id === active}" class="px-4 py-2.5 rounded-2xl text-xs font-semibold cursor-pointer transition ${w.id === active ? "accent-btn" : "bg-white/5 hover:bg-white/10 t-secondary"}">${escapeHtml(w.label)}</button>`
                 : `<button type="button" disabled class="px-4 py-2.5 rounded-2xl bg-white/5 border border-white/10 text-xs t-muted cursor-not-allowed">${escapeHtml(w.label)} (Yakında)</button>`).join("");
             ["week-tabs", "lesson-week-tabs"].forEach((id) => {
@@ -5168,7 +5241,7 @@ if (durum == "Aktif")
         }
 
         function updateExamSchedule() {
-            CURRENT_COURSES = cloudExamCourses || OFFICIAL_COURSE_EXAMS;
+            CURRENT_COURSES = demoMode ? [] : cloudExamCourses || OFFICIAL_COURSE_EXAMS;
             EXAM_SCHEDULE = buildExamSchedule(CURRENT_COURSES);
             renderHomeExamCountdown();
             renderExamSchedulePage();
@@ -5212,6 +5285,7 @@ if (durum == "Aktif")
                     String(a.order || "").localeCompare(String(b.order || ""), undefined, { numeric: true }) ||
                     String(a.id).localeCompare(String(b.id))
                 );
+                syncPublishedWeeks();
             } catch (error) {
                 console.error("API ders içerikleri geçersiz:", error);
                 showToast("Ders içerikleri eksik veya bozuk; içerik yüklenemedi.", true);
@@ -5234,6 +5308,8 @@ if (durum == "Aktif")
             storedLicenseVerificationId++;
             stopLicenseWatch();
             licenseVerified = false;
+            demoMode = false;
+            state.demoMode = false;
             state.authorized = false;
             state.guestMode = true;
             state.isTempLicense = false;
@@ -5259,6 +5335,8 @@ if (durum == "Aktif")
             storedLicenseVerificationId++;
             stopLicenseWatch();
             licenseVerified = false;
+            demoMode = false;
+            state.demoMode = false;
             // Keep persisted license data so it can be restored after the IP ban expires.
             clearCourseContent();
             document.body.classList.add("content-locked");
@@ -5301,6 +5379,8 @@ if (durum == "Aktif")
                     return;
                 }
 
+                demoMode = result.isDemo === true;
+                state.demoMode = demoMode;
                 state.isTempLicense = result.isTemp === true;
                 state.tempExpiresAt = result.isTemp ? Number(result.expiresAt) || 0 : 0;
                 state.tempKeyHash = result.isTemp ? result.licenseHash : "";
@@ -5318,7 +5398,9 @@ if (durum == "Aktif")
 
             if (verificationId !== storedLicenseVerificationId) return;
             licenseVerified = true;
+            state.demoMode = demoMode;
             document.body.classList.remove("content-locked");
+            saveState();
             watchLicense();
             syncUserName(state.userName);
             refreshAllViews();
@@ -5555,7 +5637,7 @@ if (durum == "Aktif")
                 const week5 = ALL_WEEKS.find((x) => x.id === "w5");
                 if (week5) { week5.label = "5. Hafta"; week5.published = true; }
                 else ALL_WEEKS.push({ id: "w5", label: "5. Hafta", published: true });
-                PUBLISHED_WEEKS = ALL_WEEKS.filter((x) => x.published);
+                syncPublishedWeeks();
                 renderWeekTabs(); renderLessons(); renderPracticeTask(0); renderQuiz(); updateProgressUI();
                 if (adminOpen) renderAdminWeeks();
                 if (weeksLoaded) checkAndShowWeekWarning(false);
@@ -6682,6 +6764,7 @@ if (durum == "Aktif")
 
         document.addEventListener("DOMContentLoaded", () => {
             loadState();
+            syncPublishedWeeks();
             refreshAllViews();
             updateDynamicGreeting();
             setInterval(updateDynamicGreeting, 15 * 60 * 1000);
@@ -7124,6 +7207,8 @@ if (durum == "Aktif")
                     return;
                 }
 
+                demoMode = res.isDemo === true;
+                state.demoMode = demoMode;
                 state.authorized = true;
                 state.guestMode = false;
                 storedLicenseVerificationId++;
@@ -7134,7 +7219,13 @@ if (durum == "Aktif")
                     keyErrorBox.classList.remove("hidden");
                     return;
                 }
-                if (res.isTemp) {
+                if (res.isDemo) {
+                    state.isTempLicense = false;
+                    state.tempExpiresAt = 0;
+                    state.tempKeyHash = "";
+                    activeTempKeyLabel = "";
+                    try { localStorage.setItem(KEYHASH_KEY, res.licenseHash); } catch (error) {}
+                } else if (res.isTemp) {
                     state.isTempLicense = true;
                     state.tempExpiresAt = res.expiresAt;
                     state.tempKeyHash = res.licenseHash;
@@ -7157,9 +7248,11 @@ if (durum == "Aktif")
                 keyModal.classList.add("hidden");
                 keyModal.classList.remove("flex");
                 refreshAllViews();
-                showToast(res.isTemp
-                    ? `Geçici Lisans aktif! (${res.durationHours} saat boyunca erişimin açık)`
-                    : "Lisans aktifleştirildi! Tüm ders notları açıldı.", true);
+                showToast(res.isDemo
+                    ? "Deneme modu açıldı. İlk ders, kod görevleri ve testler kullanılabilir."
+                    : res.isTemp
+                        ? `Geçici Lisans aktif! (${res.durationHours} saat boyunca erişimin açık)`
+                        : "Lisans aktifleştirildi! Tüm ders notları açıldı.", true);
                 continueAfterEntry();
             });
 

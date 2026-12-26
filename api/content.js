@@ -12,6 +12,7 @@ const BAN_DURATION_MS = 24 * 60 * 60 * 1000;
 const RATE_LIMIT_MESSAGE = "Çok fazla deneme yaptınız, 1 dakika sonra tekrar deneyin.";
 const BANNED_MESSAGE = "Çok fazla başarısız deneme nedeniyle erişiminiz 24 saat engellendi.";
 const DEFAULT_TEMP_KEY_HASH = "8224604a2b7c32a9d3124aa4d3b09c441fd837d75c102e9cb877c0c19d7098dc";
+const DEMO_WEEK_ID = "w1-2";
 const REQUIRED_DATASETS = [
     "OFFICIAL_COURSE_EXAMS",
     "WEEKLY_QUIZ_QUESTIONS",
@@ -50,6 +51,20 @@ function getValidKeyHashes() {
     const hashes = configuredHashes.split(",").map((hash) => hash.trim()).filter(Boolean);
     if (!hashes.length) throw new Error("VALID_KEY_HASHES is empty");
     return new Set(hashes);
+}
+
+function getDemoKeyConfig() {
+    const enabled = String(process.env.DEMO_KEY_ENABLED || "").trim().toLowerCase() === "true";
+    const configuredHash = String(process.env.DEMO_KEY_HASH || "").trim().toLowerCase();
+    if (!configuredHash) {
+        if (enabled) throw new Error("DEMO_KEY_HASH is required when demo mode is enabled");
+        return { enabled, hash: "" };
+    }
+    if (!/^[a-f0-9]{64}$/.test(configuredHash)) {
+        if (enabled) throw new Error("DEMO_KEY_HASH must be a SHA-256 hash");
+        return { enabled, hash: "" };
+    }
+    return { enabled, hash: configuredHash };
 }
 
 function parseBody(req) {
@@ -327,8 +342,81 @@ async function getCourseContent(db) {
     return { datasets, lessons };
 }
 
+function getDemoCourseContent(content) {
+    const lessons = content.lessons.filter((lesson) =>
+        (!lesson.weekId || lesson.weekId === DEMO_WEEK_ID) && lesson.extra !== true
+    );
+    if (!lessons.length) throw new Error("First-week demo lesson is missing");
+
+    const datasets = content.datasets;
+    return {
+        datasets: {
+            OFFICIAL_COURSE_EXAMS: [],
+            WEEKLY_QUIZ_QUESTIONS: {
+                [DEMO_WEEK_ID]: Array.isArray(datasets.WEEKLY_QUIZ_QUESTIONS[DEMO_WEEK_ID])
+                    ? datasets.WEEKLY_QUIZ_QUESTIONS[DEMO_WEEK_ID]
+                    : []
+            },
+            FINAL_PREP_TASKS: [],
+            FINAL_PREP_QUESTIONS: [],
+            BUG_HUNT: {},
+            FLASHCARDS: {},
+            PRACTICE_TASKS: {
+                [DEMO_WEEK_ID]: Array.isArray(datasets.PRACTICE_TASKS[DEMO_WEEK_ID])
+                    ? datasets.PRACTICE_TASKS[DEMO_WEEK_ID]
+                    : []
+            }
+        },
+        lessons: [lessons[0]]
+    };
+}
+
 module.exports = async function contentHandler(req, res) {
     res.setHeader("Cache-Control", "no-store");
+    const body = req.method === "POST" ? parseBody(req) : null;
+    const hasLicenseKey = !!(body && Object.prototype.hasOwnProperty.call(body, "licenseKey"));
+    const hasLicenseHash = !!(body && Object.prototype.hasOwnProperty.call(body, "licenseHash"));
+    let demoConfig = { enabled: false, hash: "" };
+    if (req.method === "POST") {
+        try {
+            demoConfig = getDemoKeyConfig();
+        } catch (error) {
+            console.error("Demo license configuration is invalid:", error.message);
+            return res.status(500).json({ error: "Deneme lisansı yapılandırması eksik." });
+        }
+    }
+
+    const candidateDeviceId = body && typeof body.deviceId === "string" ? body.deviceId : "";
+    let submittedHash = "";
+    if (body && hasLicenseKey !== hasLicenseHash && /^[A-Za-z0-9_-]{6,100}$/.test(candidateDeviceId)) {
+        if (hasLicenseKey && typeof body.licenseKey === "string") {
+            const key = body.licenseKey.trim().toUpperCase();
+            if (key && key.length <= 128) submittedHash = sha256(key);
+        } else if (hasLicenseHash && typeof body.licenseHash === "string") {
+            const hash = body.licenseHash.trim().toLowerCase();
+            if (/^[a-f0-9]{64}$/.test(hash)) submittedHash = hash;
+        }
+    }
+
+    if (demoConfig.hash && submittedHash === demoConfig.hash) {
+        if (!demoConfig.enabled) {
+            return res.status(401).json({ error: "Deneme modu şu anda kapalı." });
+        }
+
+        try {
+            const db = getDatabase();
+            const license = { licenseHash: demoConfig.hash, isTemp: false, isDemo: true };
+            if (body.validateOnly === true) {
+                return res.status(200).json({ ok: true, valid: true, ...license });
+            }
+            const content = getDemoCourseContent(await getCourseContent(db));
+            return res.status(200).json({ ok: true, ...license, content });
+        } catch (error) {
+            console.error("Demo content request failed:", error.code || error.message);
+            return res.status(500).json({ error: "Deneme içerikleri şu anda yüklenemiyor." });
+        }
+    }
+
     const clientIp = getClientIp(req);
     if (!clientIp) {
         return res.status(500).json({ error: "İstemci IP adresi belirlenemedi." });
@@ -350,8 +438,6 @@ module.exports = async function contentHandler(req, res) {
         res.setHeader("Allow", "POST");
         return res.status(405).json({ error: "Yalnızca POST istekleri desteklenir." });
     }
-
-    const body = parseBody(req);
     if (!body) return res.status(400).json({ error: "Geçersiz JSON gövdesi." });
 
     const deviceId = typeof body.deviceId === "string" ? body.deviceId : "";
@@ -367,8 +453,6 @@ module.exports = async function contentHandler(req, res) {
         return res.status(500).json({ error: "Lisans servisi yapılandırması eksik." });
     }
 
-    const hasLicenseKey = Object.prototype.hasOwnProperty.call(body, "licenseKey");
-    const hasLicenseHash = Object.prototype.hasOwnProperty.call(body, "licenseHash");
     if (hasLicenseKey && hasLicenseHash) {
         return res.status(400).json({ error: "Geçersiz lisans isteği." });
     }

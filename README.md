@@ -50,12 +50,14 @@ cd ktu-csharp
 npm install
 ```
 
-The serverless function needs two environment variables (set these in your Vercel project settings, never in the repo):
+The serverless function needs these environment variables (set them in your Vercel project settings, never in the repo):
 
 | Variable | Purpose |
 |---|---|
 | `FIREBASE_SERVICE_ACCOUNT` | JSON service-account credentials for the Firebase Admin SDK |
 | `VALID_KEY_HASHES` | Comma-separated SHA-256 hashes of valid single-use license keys |
+| `DEMO_KEY_ENABLED` | Set to `true` to enable the demo license; otherwise the demo key is disabled |
+| `DEMO_KEY_HASH` | SHA-256 hash of the normalized demo key `KTU-DEMO-2027` |
 
 You'll also need your own Firebase project (Firestore + Auth enabled) and the corresponding web config in `script.js`.
 
