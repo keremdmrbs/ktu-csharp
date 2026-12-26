@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.2](https://github.com/keremdmrbs/ktu-csharp/compare/v1.6.1...v1.6.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* restore original header navigation highlight ([a2339e5](https://github.com/keremdmrbs/ktu-csharp/commit/a2339e5adb5db1f0b3fe9c2c7f287d2a6e320914))
+
 ## [1.6.1](https://github.com/keremdmrbs/ktu-csharp/compare/v1.6.0...v1.6.1) (2026-12-26)
 
 
