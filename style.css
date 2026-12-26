@@ -2931,13 +2931,6 @@ html.simple-mode #final-prep-fab::before { animation:none !important; filter:non
 }
 
 
-/* Sıvı cam mercek */
-html[data-pack="liquid"] #nav-links > .lg-hl { display:none; }
-.gl-lens { display:none; }
-html[data-pack="liquid"] #nav-links > .gl-lens { display:block; position:absolute; top:3px; left:0; height:2rem; width:0; opacity:0; pointer-events:none; border-radius:999px; background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.04)); box-shadow:inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(255,255,255,.12), 0 4px 14px rgba(0,0,0,.25); backdrop-filter:blur(3px) saturate(1.8); transition:translate .42s cubic-bezier(.3,1.35,.5,1), width .3s ease, transform .2s ease, opacity .2s; }
-html[data-pack="liquid"].light #nav-links > .gl-lens { background:linear-gradient(180deg,#fff,rgba(255,255,255,.55)); box-shadow:inset 0 0 0 1px rgba(0,0,0,.08), 0 4px 14px rgba(0,0,0,.12); }
-html[data-pack="liquid"] #nav-links > .gl-lens.lifted { transform:scale(1.12,1.25); }
-
 /* Test menüsü: cam açılır liste */
 html[data-pack="liquid"] .nav-dd-menu { padding:5px !important; border-radius:20px !important; background:color-mix(in srgb,var(--lg-pop) 72%,transparent) !important; backdrop-filter:blur(18px) saturate(1.8); box-shadow:inset 0 1px 0 rgba(255,255,255,.18), 0 18px 48px -12px rgba(0,0,0,.45) !important; transform-origin:top center; }
 html[data-pack="liquid"] .nav-dd-menu.open { animation:glOpen .32s cubic-bezier(.3,1.4,.5,1); }
@@ -2945,7 +2938,7 @@ html[data-pack="liquid"] .nav-dd-item { justify-content:space-between; border-ra
 html[data-pack="liquid"] .nav-dd-item:is(:hover,:focus-visible) { box-shadow:inset 0 1px 0 rgba(255,255,255,.2); }
 html[data-pack="liquid"] .nav-dd-item[aria-current="true"]::after { content:"✓"; }
 @keyframes glOpen { from { opacity:0; scale:.9 .7; } }
-@media (prefers-reduced-motion:reduce) { .gl-lens, .nav-dd-menu { transition:none !important; animation:none !important; } }
+@media (prefers-reduced-motion:reduce) { .nav-dd-menu { transition:none !important; animation:none !important; } }
 
 /* Alt bilgi teknoloji satırı */
 .lg-foot-tech { font:.875rem ui-monospace,SFMono-Regular,Menlo,monospace; color:var(--lg-mfg); }
