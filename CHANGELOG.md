@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.2.0...v1.3.0) (2026-12-26)
+
+
+### Features
+
+* update guest banner element ID for improved accessibility ([ee21891](https://github.com/keremdmrbs/ktu-csharp/commit/ee21891c57326f4f24bfa449143153b7154a268d))
+* update guest mode banner text and styling for better clarity ([69ecbbc](https://github.com/keremdmrbs/ktu-csharp/commit/69ecbbc6e38e0a22c1a159d5ff9d79ce35680bd5))
+
 ## [1.2.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.1.0...v1.2.0) (2026-12-26)
 
 
