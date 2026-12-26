@@ -1,7 +1,7 @@
 {
   "name": "ktu-csharp",
   "version": "1.0.0",
-  "description": "",
+  "description": "KTÜ C# course notes, quizzes, coding practice, and exam preparation platform",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"
   },
@@ -10,7 +10,7 @@
     "url": "git+https://github.com/keremdmrbs/ktu-csharp.git"
   },
   "keywords": [],
-  "author": "",
+  "author": "Kerem",
   "license": "ISC",
   "type": "commonjs",
   "bugs": {

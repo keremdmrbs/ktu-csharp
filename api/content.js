@@ -13,6 +13,7 @@ const RATE_LIMIT_MESSAGE = "Çok fazla deneme yaptınız, 1 dakika sonra tekrar 
 const BANNED_MESSAGE = "Çok fazla başarısız deneme nedeniyle erişiminiz 24 saat engellendi.";
 const DEFAULT_TEMP_KEY_HASH = "8224604a2b7c32a9d3124aa4d3b09c441fd837d75c102e9cb877c0c19d7098dc";
 const DEMO_WEEK_ID = "w1-2";
+const DEMO_CONTENT_CACHE_TTL_MS = 5 * 60 * 1000;
 const REQUIRED_DATASETS = [
     "OFFICIAL_COURSE_EXAMS",
     "WEEKLY_QUIZ_QUESTIONS",
@@ -22,6 +23,7 @@ const REQUIRED_DATASETS = [
     "FLASHCARDS",
     "PRACTICE_TASKS"
 ];
+let demoContentCache = null;
 
 function getDatabase() {
     const rawServiceAccount = process.env.FIREBASE_SERVICE_ACCOUNT;
@@ -371,6 +373,19 @@ function getDemoCourseContent(content) {
     };
 }
 
+async function getCachedDemoContent(db) {
+    if (demoContentCache && demoContentCache.expiresAt > Date.now()) {
+        return demoContentCache.content;
+    }
+
+    const content = getDemoCourseContent(await getCourseContent(db));
+    demoContentCache = {
+        content,
+        expiresAt: Date.now() + DEMO_CONTENT_CACHE_TTL_MS
+    };
+    return content;
+}
+
 module.exports = async function contentHandler(req, res) {
     res.setHeader("Cache-Control", "no-store");
     const body = req.method === "POST" ? parseBody(req) : null;
@@ -398,25 +413,6 @@ module.exports = async function contentHandler(req, res) {
         }
     }
 
-    if (demoConfig.hash && submittedHash === demoConfig.hash) {
-        if (!demoConfig.enabled) {
-            return res.status(401).json({ error: "Deneme modu şu anda kapalı." });
-        }
-
-        try {
-            const db = getDatabase();
-            const license = { licenseHash: demoConfig.hash, isTemp: false, isDemo: true };
-            if (body.validateOnly === true) {
-                return res.status(200).json({ ok: true, valid: true, ...license });
-            }
-            const content = getDemoCourseContent(await getCourseContent(db));
-            return res.status(200).json({ ok: true, ...license, content });
-        } catch (error) {
-            console.error("Demo content request failed:", error.code || error.message);
-            return res.status(500).json({ error: "Deneme içerikleri şu anda yüklenemiyor." });
-        }
-    }
-
     const clientIp = getClientIp(req);
     if (!clientIp) {
         return res.status(500).json({ error: "İstemci IP adresi belirlenemedi." });
@@ -432,6 +428,24 @@ module.exports = async function contentHandler(req, res) {
     } catch (error) {
         console.error("Rate limit lookup failed:", error.code || error.message);
         return res.status(500).json({ error: "İçerik servisi şu anda kullanılamıyor." });
+    }
+
+    if (demoConfig.hash && submittedHash === demoConfig.hash) {
+        if (!demoConfig.enabled) {
+            return res.status(401).json({ error: "Deneme modu şu anda kapalı." });
+        }
+
+        const license = { licenseHash: demoConfig.hash, isTemp: false, isDemo: true };
+        if (body.validateOnly === true) {
+            return res.status(200).json({ ok: true, valid: true, ...license });
+        }
+        try {
+            const content = await getCachedDemoContent(db);
+            return res.status(200).json({ ok: true, ...license, content });
+        } catch (error) {
+            console.error("Demo content request failed:", error.code || error.message);
+            return res.status(500).json({ error: "Deneme içerikleri şu anda yüklenemiyor." });
+        }
     }
 
     if (req.method !== "POST") {

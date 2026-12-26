@@ -1,7 +1,3 @@
-## Overview
-
-An interactive C# learning platform built for Karadeniz Technical University (KTÜ) students, featuring structured lessons, quizzes, coding tasks, and a server-side license gating architecture hosted on Vercel with Firebase Firestore. Sensitive study content, key hashes, and IP-based rate limiting/temporary bans are enforced on the backend via `/api/content` (`firebase-admin`), keeping the public repository safe for portfolio showcase.
-
 # KTÜ Bilgisayar Programcılığı — C# Lecture Notes Platform
 
 A self-built, license-gated study platform for the "Programming Fundamentals" (C#) course at Karadeniz Technical University — weekly lessons, coding exercises with an in-browser output simulator, quizzes, and exam prep, backed by Firebase and secured through a server-enforced license system.
