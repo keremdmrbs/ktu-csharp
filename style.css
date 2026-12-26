@@ -2918,6 +2918,20 @@ html.simple-mode #lg17-layer .lg17-title .w, html.simple-mode #lg17-layer .lg17-
 .github-repo-link svg { display: block; flex: none; width: 1rem; height: 1rem; }
 .github-repo-link .github-mark { fill: currentColor; }
 .github-repo-link .github-external-icon { width: .75rem; height: .75rem; }
+.google-led-button { position:relative; isolation:isolate; overflow:hidden; border-color:transparent !important; }
+.google-led-button::before {
+    content:""; position:absolute; inset:-1px; z-index:0; padding:1.5px; border-radius:inherit; pointer-events:none;
+    background:conic-gradient(from var(--lg-a,0deg),transparent 0 58%,#4285f4 66%,#34a853 75%,#fbbc05 84%,#ea4335 93%,transparent 100%);
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor;
+    mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+    filter:drop-shadow(0 0 3px rgba(66,133,244,.65));
+    animation:lg-spin 3.8s linear infinite;
+}
+.google-led-button > * { position:relative; z-index:1; }
+.google-led-button:disabled::before { opacity:.45; }
+html.simple-mode .google-led-button::before { animation:none !important; filter:none; }
+@media (prefers-reduced-motion:reduce) { .google-led-button::before { animation:none !important; filter:none; } }
 @media (max-width: 1199px) {
     .github-repo-link { gap: .2rem; padding: .35rem .4rem; font-size: .65rem; }
     .github-repo-link svg { width: .875rem; height: .875rem; }
