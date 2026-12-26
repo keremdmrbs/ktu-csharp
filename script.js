@@ -1680,7 +1680,11 @@ class Program
                 return {
                     ok: false,
                     status: response.status,
-                    message: result.error || "Lisans doğrulanamadı."
+                    message: response.status === 429
+                        ? "Çok fazla deneme yaptınız, 1 dakika sonra tekrar deneyin."
+                        : response.status === 403
+                            ? "Çok fazla başarısız deneme nedeniyle erişiminiz kalıcı olarak engellendi."
+                            : result.error || "Lisans doğrulanamadı."
                 };
             }
             return result;
@@ -5272,7 +5276,11 @@ if (durum == "Aktif")
                 });
                 if (verificationId !== storedLicenseVerificationId) return;
                 if (!result.ok) {
-                    if (result.status === 401) {
+                    if (result.status === 403) {
+                        rejectStoredLicense(result.message, true);
+                    } else if (result.status === 429) {
+                        rejectStoredLicense(result.message, false);
+                    } else if (result.status === 401) {
                         rejectStoredLicense("Lisans doğrulanamadı. Erişim için lisans anahtarını yeniden doğrula.", true);
                     } else {
                         rejectStoredLicense("Lisans doğrulanamadı. İnternet bağlantını kontrol edip tekrar dene.", false);
@@ -5336,7 +5344,11 @@ if (durum == "Aktif")
                         validateOnly: true
                     });
                     if (generation !== licenseWatchGeneration) return;
-                    if (!result.ok && result.status === 401) {
+                    if (!result.ok && result.status === 403) {
+                        rejectStoredLicense(result.message, true);
+                    } else if (!result.ok && result.status === 429) {
+                        showToast(result.message, true);
+                    } else if (!result.ok && result.status === 401) {
                         rejectStoredLicense("Lisansın yönetici tarafından kapatıldı veya süresi doldu.", true);
                     } else if (!result.ok) {
                         console.error("Lisans durumu API üzerinden doğrulanamadı:", result.message);
@@ -5366,7 +5378,11 @@ if (durum == "Aktif")
                 validateOnly: true
             }).then((result) => {
                 if (verificationId !== storedLicenseVerificationId) return;
-                if (!result.ok && result.status === 401) {
+                if (!result.ok && result.status === 403) {
+                    rejectStoredLicense(result.message, true);
+                } else if (!result.ok && result.status === 429) {
+                    showToast(result.message, true);
+                } else if (!result.ok && result.status === 401) {
                     rejectStoredLicense("Lisansın yönetici tarafından kapatıldı veya süresi doldu.", true);
                 } else if (!result.ok) {
                     console.warn("Lisans kullanıcısının adı senkronize edilemedi:", result.message);

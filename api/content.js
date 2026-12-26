@@ -1,9 +1,15 @@
 "use strict";
 
 const crypto = require("crypto");
+const net = require("net");
 const { cert, getApps, initializeApp } = require("firebase-admin/app");
 const { FieldValue, getFirestore } = require("firebase-admin/firestore");
 
+const FAILED_ATTEMPTS_PER_MINUTE = 3;
+const TOTAL_FAILURES_BEFORE_BAN = 10;
+const FAILURE_WINDOW_MS = 60 * 1000;
+const RATE_LIMIT_MESSAGE = "Çok fazla deneme yaptınız, 1 dakika sonra tekrar deneyin.";
+const BANNED_MESSAGE = "Çok fazla başarısız deneme nedeniyle erişiminiz kalıcı olarak engellendi.";
 const DEFAULT_TEMP_KEY_HASH = "8224604a2b7c32a9d3124aa4d3b09c441fd837d75c102e9cb877c0c19d7098dc";
 const REQUIRED_DATASETS = [
     "OFFICIAL_COURSE_EXAMS",
@@ -59,6 +65,66 @@ function parseBody(req) {
 
 function sha256(value) {
     return crypto.createHash("sha256").update(value).digest("hex");
+}
+
+function getClientIp(req) {
+    const headers = req.headers || {};
+    const forwarded = headers["x-forwarded-for"];
+    const candidates = [
+        Array.isArray(forwarded) ? forwarded[0] : forwarded,
+        headers["x-real-ip"],
+        req.socket && req.socket.remoteAddress
+    ];
+
+    for (const candidate of candidates) {
+        if (typeof candidate !== "string") continue;
+        const ip = candidate.split(",")[0].trim();
+        if (net.isIP(ip)) return ip.toLowerCase();
+    }
+    return "";
+}
+
+async function isIpBanned(db, ipHash) {
+    const snapshot = await db.collection("rate_limits").doc(ipHash).get();
+    return snapshot.exists && snapshot.data().banned === true;
+}
+
+async function recordFailedAttempt(db, ipHash) {
+    const ref = db.collection("rate_limits").doc(ipHash);
+    return db.runTransaction(async (transaction) => {
+        const snapshot = await transaction.get(ref);
+        const data = snapshot.exists ? snapshot.data() : {};
+        if (data.banned === true) return { banned: true };
+
+        const now = Date.now();
+        const recentFailures = (Array.isArray(data.recentFailures) ? data.recentFailures : [])
+            .filter((timestamp) => Number.isFinite(timestamp) && timestamp > now - FAILURE_WINDOW_MS && timestamp <= now);
+        if (recentFailures.length >= FAILED_ATTEMPTS_PER_MINUTE) {
+            return { rateLimited: true };
+        }
+
+        recentFailures.push(now);
+        const failedAttempts = Math.max(0, Number(data.failedAttempts) || 0) + 1;
+        const banned = failedAttempts >= TOTAL_FAILURES_BEFORE_BAN;
+        transaction.set(ref, {
+            recentFailures,
+            failedAttempts,
+            banned,
+            updatedAt: FieldValue.serverTimestamp()
+        }, { merge: true });
+        return { banned };
+    });
+}
+
+async function rejectFailedAttempt(db, ipHash, res) {
+    const outcome = await recordFailedAttempt(db, ipHash);
+    if (outcome.banned) {
+        return res.status(403).json({ error: BANNED_MESSAGE });
+    }
+    if (outcome.rateLimited) {
+        return res.status(429).json({ error: RATE_LIMIT_MESSAGE });
+    }
+    return res.status(401).json({ error: "Lisans doğrulanamadı." });
 }
 
 function isRecord(value) {
@@ -212,6 +278,23 @@ async function getCourseContent(db) {
 
 module.exports = async function contentHandler(req, res) {
     res.setHeader("Cache-Control", "no-store");
+    const clientIp = getClientIp(req);
+    if (!clientIp) {
+        return res.status(500).json({ error: "İstemci IP adresi belirlenemedi." });
+    }
+
+    const ipHash = sha256(clientIp);
+    let db;
+    try {
+        db = getDatabase();
+        if (await isIpBanned(db, ipHash)) {
+            return res.status(403).json({ error: BANNED_MESSAGE });
+        }
+    } catch (error) {
+        console.error("Rate limit lookup failed:", error.code || error.message);
+        return res.status(500).json({ error: "İçerik servisi şu anda kullanılamıyor." });
+    }
+
     if (req.method !== "POST") {
         res.setHeader("Allow", "POST");
         return res.status(405).json({ error: "Yalnızca POST istekleri desteklenir." });
@@ -225,18 +308,44 @@ module.exports = async function contentHandler(req, res) {
         return res.status(400).json({ error: "Geçersiz cihaz kimliği." });
     }
 
-    const rawKey = typeof body.licenseKey === "string" ? body.licenseKey.trim().toUpperCase() : "";
-    const storedHash = typeof body.licenseHash === "string" ? body.licenseHash.trim().toLowerCase() : "";
-    if (rawKey.length > 128 || (rawKey && storedHash)) {
+    let validKeyHashes;
+    try {
+        validKeyHashes = getValidKeyHashes();
+    } catch (error) {
+        console.error("License allowlist is not configured:", error.message);
+        return res.status(500).json({ error: "Lisans servisi yapılandırması eksik." });
+    }
+
+    const hasLicenseKey = Object.prototype.hasOwnProperty.call(body, "licenseKey");
+    const hasLicenseHash = Object.prototype.hasOwnProperty.call(body, "licenseHash");
+    if (hasLicenseKey && hasLicenseHash) {
         return res.status(400).json({ error: "Geçersiz lisans isteği." });
     }
-    if (!rawKey && !/^[a-f0-9]{64}$/.test(storedHash)) {
+    if (!hasLicenseKey && !hasLicenseHash) {
         return res.status(401).json({ error: "Lisans doğrulanamadı." });
     }
 
+    let rawKey = "";
+    let storedHash = "";
+    if (hasLicenseKey) {
+        if (typeof body.licenseKey !== "string") {
+            return rejectFailedAttempt(db, ipHash, res);
+        }
+        rawKey = body.licenseKey.trim().toUpperCase();
+        if (!rawKey || rawKey.length > 128) {
+            return rejectFailedAttempt(db, ipHash, res);
+        }
+    } else {
+        if (typeof body.licenseHash !== "string") {
+            return rejectFailedAttempt(db, ipHash, res);
+        }
+        storedHash = body.licenseHash.trim().toLowerCase();
+        if (!/^[a-f0-9]{64}$/.test(storedHash)) {
+            return rejectFailedAttempt(db, ipHash, res);
+        }
+    }
+
     try {
-        const validKeyHashes = getValidKeyHashes();
-        const db = getDatabase();
         let license;
 
         if (rawKey) {
@@ -274,7 +383,7 @@ module.exports = async function contentHandler(req, res) {
             license = await validateStoredLicense(db, storedHash, deviceId, validKeyHashes);
         }
 
-        if (!license) return res.status(401).json({ error: "Lisans doğrulanamadı." });
+        if (!license) return rejectFailedAttempt(db, ipHash, res);
         if (body.updateProfile === true && typeof body.userName === "string") {
             const userName = body.userName.slice(0, 40);
             try {
