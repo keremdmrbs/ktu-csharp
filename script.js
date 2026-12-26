@@ -7589,7 +7589,7 @@ if (durum == "Aktif")
                     });
                     if (!result.ok) {
                         if (result.status === 404) {
-                            showToast("Google ile giriş yapıldı. Bağlı lisans bulunamadı; lisans anahtarını girerek hesabına bağlayabilirsin.");
+                            showToast("Google ile giriş yapıldı ancak bu hesaba bağlı lisans bulunamadı. Lisans anahtarını yukarıdaki alandan etkinleştirerek hesabına bağlayabilirsin.", true, 6000);
                         } else {
                             showToast(result.message || "Google hesabındaki lisans doğrulanamadı.", true);
                         }
