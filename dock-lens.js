@@ -16,11 +16,11 @@
     svg.innerHTML =
         '<filter id="lg-lens-refract" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">' +
         '<feImage id="lg-lens-map" x="0" y="0" width="120" height="54" preserveAspectRatio="none" result="map"/>' +
-        '<feDisplacementMap in="SourceGraphic" in2="map" scale="26" xChannelSelector="R" yChannelSelector="G" result="dR"/>' +
+        '<feDisplacementMap in="SourceGraphic" in2="map" scale="10" xChannelSelector="R" yChannelSelector="G" result="dR"/>' +
         '<feColorMatrix in="dR" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="cR"/>' +
-        '<feDisplacementMap in="SourceGraphic" in2="map" scale="32" xChannelSelector="R" yChannelSelector="G" result="dG"/>' +
+        '<feDisplacementMap in="SourceGraphic" in2="map" scale="12" xChannelSelector="R" yChannelSelector="G" result="dG"/>' +
         '<feColorMatrix in="dG" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="cG"/>' +
-        '<feDisplacementMap in="SourceGraphic" in2="map" scale="38" xChannelSelector="R" yChannelSelector="G" result="dB"/>' +
+        '<feDisplacementMap in="SourceGraphic" in2="map" scale="14" xChannelSelector="R" yChannelSelector="G" result="dB"/>' +
         '<feColorMatrix in="dB" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="cB"/>' +
         '<feBlend in="cR" in2="cG" mode="screen" result="rg"/>' +
         '<feBlend in="rg" in2="cB" mode="screen"/>' +
@@ -58,7 +58,7 @@
     // --- Kırılma haritası: kapsül kenarında içe doğru yer değiştirme ---
     const mapImg = svg.querySelector("#lg-lens-map");
     const dispNodes = svg.querySelectorAll("feDisplacementMap");
-    const BASE = [26, 32, 38];
+    const BASE = [10, 12, 14];
     let mapW = 0, mapH = 0, rimState = null;
 
     function buildMap(w, h) {
@@ -108,14 +108,14 @@
         };
         g.globalCompositeOperation = "lighter";
         g.lineWidth = 1.4;
-        [["rgba(255,255,255," + (0.22 * a) + ")", -0.9], ["rgba(235,235,235," + (0.18 * a) + ")", 0], ["rgba(200,200,200," + (0.22 * a) + ")", 0.9]]
+        [["rgba(255,255,255," + (0.07 * a) + ")", -0.7], ["rgba(235,235,235," + (0.05 * a) + ")", 0], ["rgba(200,200,200," + (0.07 * a) + ")", 0.7]]
             .forEach((p) => { path(p[1]); g.strokeStyle = p[0]; g.stroke(); });
         const top = g.createLinearGradient(0, 0, 0, h);
-        top.addColorStop(0, "rgba(255,255,255," + (0.9 * a) + ")");
+        top.addColorStop(0, "rgba(255,255,255," + (0.38 * a) + ")");
         top.addColorStop(0.35, "rgba(255,255,255,0)");
         top.addColorStop(0.8, "rgba(255,255,255,0)");
-        top.addColorStop(1, "rgba(255,255,255," + (0.35 * a) + ")");
-        path(0); g.lineWidth = 1.8; g.strokeStyle = top; g.stroke();
+        top.addColorStop(1, "rgba(255,255,255," + (0.12 * a) + ")");
+        path(0); g.lineWidth = 1.2; g.strokeStyle = top; g.stroke();
         rimState = { w, h, pressing };
     }
 
@@ -126,7 +126,7 @@
         if (!rimState || Math.abs(rimState.w - w) > 1 || rimState.h !== h || rimState.pressing !== S.pressing) {
             drawRim(w, h, S.pressing);
             if (refract) {
-                const k = S.pressing ? 1.35 : 1;
+                const k = S.pressing ? 1.25 : 1;
                 dispNodes.forEach((n, i) => n.setAttribute("scale", (BASE[i] * k).toFixed(1)));
             }
         }
