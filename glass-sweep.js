@@ -7,6 +7,9 @@
 
     const CHECK_SVG = `<svg class="lg-sweep-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>`;
 
+    let syncing = false;
+    let scheduled = false;
+
     function prefersReducedMotion() {
         return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     }
@@ -36,25 +39,37 @@
 
     function ensureLabelStructure(btn, completed) {
         let labelEl = btn.querySelector(".lg-sweep-label");
+        const nextText = completed ? DONE_LABEL : IDLE_LABEL;
+        const nextState = completed ? "done" : "idle";
+
         if (!labelEl) {
             const existingSvg = btn.querySelector("svg:not(.lg-sweep-check)");
-            btn.innerHTML = "";
+            const frag = document.createDocumentFragment();
             if (existingSvg) {
                 existingSvg.classList.add("lg-sweep-icon");
-                btn.appendChild(existingSvg);
+                frag.appendChild(existingSvg);
             }
             labelEl = document.createElement("span");
             labelEl.className = "lg-sweep-label";
-            btn.appendChild(labelEl);
+            labelEl.textContent = nextText;
+            frag.appendChild(labelEl);
 
             const checkWrap = document.createElement("span");
             checkWrap.className = "lg-sweep-check-wrap";
             checkWrap.innerHTML = CHECK_SVG;
-            btn.appendChild(checkWrap);
+            frag.appendChild(checkWrap);
+
+            btn.replaceChildren(frag);
+        } else if (labelEl.textContent !== nextText) {
+            labelEl.textContent = nextText;
         }
-        labelEl.textContent = completed ? DONE_LABEL : IDLE_LABEL;
-        btn.classList.toggle("is-completed", completed);
-        btn.setAttribute(STATE_ATTR, completed ? "done" : "idle");
+
+        if (btn.classList.contains("is-completed") !== completed) {
+            btn.classList.toggle("is-completed", completed);
+        }
+        if (btn.getAttribute(STATE_ATTR) !== nextState) {
+            btn.setAttribute(STATE_ATTR, nextState);
+        }
     }
 
     function launchSweepWave(button, fromSide = "right") {
@@ -83,15 +98,32 @@
     }
 
     function syncAllButtons() {
-        const candidates = document.querySelectorAll(
-            "#lessons-container article button, .lesson-card button, [data-complete-lesson], [data-lesson-complete]"
-        );
-        candidates.forEach((btn) => {
-            if (!isCompleteButton(btn)) return;
-            const card = btn.closest(".lesson-card, article");
-            const done = isCompletedState(btn, card);
-            btn.classList.add("lg-sweep-complete-btn");
-            ensureLabelStructure(btn, done);
+        if (syncing) return;
+        syncing = true;
+        try {
+            const candidates = document.querySelectorAll(
+                "#lessons-container article button, .lesson-card button, [data-complete-lesson], [data-lesson-complete]"
+            );
+            candidates.forEach((btn) => {
+                if (!isCompleteButton(btn)) return;
+                const card = btn.closest(".lesson-card, article");
+                const done = isCompletedState(btn, card);
+                if (!btn.classList.contains("lg-sweep-complete-btn")) {
+                    btn.classList.add("lg-sweep-complete-btn");
+                }
+                ensureLabelStructure(btn, done);
+            });
+        } finally {
+            syncing = false;
+        }
+    }
+
+    function scheduleSync() {
+        if (syncing || scheduled) return;
+        scheduled = true;
+        requestAnimationFrame(() => {
+            scheduled = false;
+            syncAllButtons();
         });
     }
 
@@ -115,13 +147,13 @@
 
         window.setTimeout(() => {
             target.classList.remove("is-sweeping");
-            syncAllButtons();
+            scheduleSync();
         }, 760);
     }, true);
 
     const container = document.getElementById("lessons-container") || document.body;
-    const observer = new MutationObserver(() => syncAllButtons());
-    observer.observe(container, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "aria-pressed"] });
+    const observer = new MutationObserver(() => scheduleSync());
+    observer.observe(container, { childList: true, subtree: true });
 
     if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", syncAllButtons, { once: true });
