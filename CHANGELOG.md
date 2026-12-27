@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.8.0...v1.9.0) (2026-12-27)
+
+
+### Features
+
+* enhance license validation by adding hash checks in device access functions ([ee76b7e](https://github.com/keremdmrbs/ktu-csharp/commit/ee76b7ee700150c43cbed609bf45276bb71d0195))
+
 ## [1.8.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.7.0...v1.8.0) (2026-12-27)
 
 
