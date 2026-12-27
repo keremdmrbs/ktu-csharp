@@ -3429,3 +3429,56 @@ html.simple-mode .github-repo-link::after { animation:none; filter:none; }
     .github-repo-link .github-star, .github-repo-link .github-star-text, .github-repo-link .github-star-icon { transition:none; }
 }
 @media (max-width:1023px) { .github-repo-link .github-star { display:none; } }
+
+/* ===== GitHub: tıklama nabzı, Ayarlar yıldızı, alt bar güvenli payı ===== */
+@keyframes ghStarPulse { 0% { transform:scale(1) rotate(0); } 35% { transform:scale(1.55) rotate(-12deg); } 70% { transform:scale(.92) rotate(6deg); } 100% { transform:scale(1) rotate(0); } }
+.github-repo-link.is-starring .github-star { max-width:9.5rem; }
+.github-repo-link.is-starring .github-star-text { opacity:1; transform:none; }
+.github-repo-link.is-starring .github-star-icon { animation:ghStarPulse .5s cubic-bezier(.3,1.4,.5,1); }
+.github-repo-link.is-starring::after { opacity:1; }
+.pref-github-star { width:.9rem; height:.9rem; flex:none; margin-left:.15rem; }
+@media (prefers-reduced-motion:reduce) { .github-repo-link.is-starring .github-star-icon { animation:none; } }
+
+html.mobile-ui-mode { --mobile-dock-height: 76px; }
+html.mobile-ui-mode #mobile-ui-dock { pointer-events: auto; }
+@media (max-width: 1023px) {
+    html.mobile-ui-mode {
+        --dock-safe: calc(var(--mobile-dock-height, 76px) + env(safe-area-inset-bottom, 0px) + 32px);
+        scroll-padding-bottom: var(--dock-safe);
+    }
+    html.mobile-ui-mode body { padding-bottom: var(--dock-safe) !important; }
+    html.mobile-ui-mode main#top { padding-bottom: calc(var(--dock-safe) - 2rem) !important; scroll-padding-bottom: var(--dock-safe); }
+    html.mobile-ui-mode #app-shell > footer, html.mobile-ui-mode footer { margin-bottom: 0; }
+    html.mobile-ui-mode #prefs-popover {
+        padding-bottom: var(--dock-safe);
+        scroll-padding-bottom: var(--dock-safe);
+        max-height: calc(100dvh - 5rem - env(safe-area-inset-top, 0px));
+    }
+    html.mobile-ui-mode #settings-drawer .flex-1.overflow-y-auto {
+        padding-bottom: var(--dock-safe) !important;
+        scroll-padding-bottom: var(--dock-safe);
+        overscroll-behavior: contain;
+    }
+    html.mobile-ui-mode #ct-modal > div,
+    html.mobile-ui-mode #notif-list,
+    html.mobile-ui-mode #screen-announcement-card {
+        padding-bottom: var(--dock-safe);
+        scroll-padding-bottom: var(--dock-safe);
+        max-height: calc(100dvh - 2rem);
+    }
+}
+/* Mobil Ayarlar açılır penceresi & alt bar arkası tıklanabilirlik güvencesi */
+@media (max-width: 1023px) {
+    html.mobile-ui-mode #prefs-popover {
+        max-height: calc(100dvh - 5.25rem - env(safe-area-inset-top, 0px) - var(--mobile-dock-height, 76px)) !important;
+        padding-bottom: 1.5rem !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch;
+    }
+    html.mobile-ui-mode #settings-drawer {
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    html.mobile-ui-mode #mobile-ui-dock > :not(.m-dock-btn):not(.m-dock-lens) {
+        pointer-events: none;
+    }
+}
