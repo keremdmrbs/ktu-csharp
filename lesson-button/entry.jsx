@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 
 import './site-glass.jsx'
+import './theme-sweep.js'
 
 import { GlassActionButton } from './.lg-src/src/components/liquid-glass/glass-action-button'
 

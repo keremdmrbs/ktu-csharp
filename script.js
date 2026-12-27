@@ -3003,11 +3003,25 @@ if (durum == "Aktif")
             setSwitch("pref-timer-btn", { checked: !!state.studyTimerEnabled });
         }
 
-        function setThemeMode(mode) {
-            if (!isClassicPack(state.pack)) state.pack = "classic";
-            state.theme = mode;
-            saveState();
-            applySettings();
+        // Açık/koyu görünüm geçişini mevcut tema durumundan ayır; animasyon
+        // yoksa (Sade Mod, azaltılmış hareket, WebGL yok) ayarı anında uygula.
+        function turnTheme(from, change, animate = true) {
+            const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+            if (!animate || state.simpleMode || state.mobileUiMode ||
+                !window.ktuThemeSweep?.(from, normalizeLiquidAccent(accent), change)) change();
+        }
+
+        function setThemeMode(mode, from = null, announce = false) {
+            const samePack = isClassicPack(state.pack);
+            if (samePack && state.theme === mode) return;
+            const change = () => {
+                if (!isClassicPack(state.pack)) state.pack = "classic";
+                state.theme = mode;
+                saveState();
+                applySettings();
+                if (announce) showToast(mode === "dark" ? "Loş Koyu tema aktif." : "Aydınlık tema aktif.");
+            };
+            turnTheme(from, change, samePack);
         }
 
         let currentQuickDockTab = "lessons";
@@ -3040,27 +3054,15 @@ if (durum == "Aktif")
 
         function setIosMode(mode, fromEl = null) {
             const nextMode = mode === "light" ? "light" : "dark";
+            const samePack = state.pack === "ios";
+            if (samePack && state.iosMode === nextMode) return;
             const change = () => {
                 state.pack = "ios";
                 state.iosMode = nextMode;
                 saveState();
                 applySettings();
             };
-            const root = document.documentElement;
-            const r = fromEl?.getBoundingClientRect?.();
-            if (!document.startViewTransition || root.classList.contains("lg-turning") || !r || !r.width || matchMedia("(prefers-reduced-motion: reduce)").matches || state.mobileUiMode) {
-                change();
-                return;
-            }
-            const x = r.left + r.width / 2, y = r.top + r.height / 2;
-            const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-            root.classList.add("lg-turning");
-            const t = document.startViewTransition(change);
-            t.ready.then(() => root.animate(
-                { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`] },
-                { duration: 540, easing: "cubic-bezier(.4,0,.2,1)", pseudoElement: "::view-transition-new(root)" }
-            )).catch(() => {});
-            t.finished.finally(() => root.classList.remove("lg-turning"));
+            turnTheme(fromEl, change, samePack);
         }
 
         function updateIosStatusAndIsland() {
@@ -7929,23 +7931,23 @@ if (durum == "Aktif")
             }, true);
 
             // Hızlı Tema ve Panel Tema Butonları
-            // Liquid Glass: görünüm, basılan düğmeden açılan bir daireyle değişir
+            // Liquid Glass: referans sitedeki renkli sweep bandı.
             const setLiquidMode = (mode, from) => {
+                const samePack = state.pack === "liquid";
+                if (samePack && state.liquidMode === mode) return;
                 const change = () => { state.pack = "liquid"; state.liquidMode = mode; saveState(); applySettings(); };
-                const r = from?.getBoundingClientRect();
-                if (!document.startViewTransition || !r || !r.width || matchMedia("(prefers-reduced-motion: reduce)").matches || state.pack !== "liquid") { change(); return; }
-                const x = r.left + r.width / 2, y = r.top + r.height / 2;
-                const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-                const root = document.documentElement;
-                root.classList.add("lg-turning");
-                const t = document.startViewTransition(change);
-                t.ready.then(() => {
-                    animateLiquidColorBurst(from, state.liquidAccent);
-                    return root.animate(
-                        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`] },
-                        { duration: 550, easing: "cubic-bezier(.4,0,.2,1)", pseudoElement: "::view-transition-new(root)" });
-                }).catch(() => {});
-                t.finished.finally(() => root.classList.remove("lg-turning"));
+                turnTheme(from, change, samePack);
+            };
+            const setJellykitMode = (mode, from) => {
+                const samePack = state.pack === "jellykit";
+                if (samePack && state.jellykitMode === mode) return;
+                const change = () => {
+                    state.pack = "jellykit";
+                    state.jellykitMode = mode;
+                    saveState(); applySettings();
+                    showToast(mode === "light" ? "Jellykit açık görünüm uygulandı." : "Jellykit koyu görünüm uygulandı.");
+                };
+                turnTheme(from, change, samePack);
             };
 
             const setLiquidAccent = (value) => {
@@ -7961,23 +7963,25 @@ if (durum == "Aktif")
                 btn.addEventListener("click", () => setLiquidAccent(btn.dataset.liquidAccent));
             });
 
-            document.getElementById("quick-theme-btn").addEventListener("click", () => {
+            document.getElementById("quick-theme-btn").addEventListener("click", (e) => {
+                const from = e.currentTarget;
                 if (state.pack === "liquid") {
-                    setLiquidMode(state.liquidMode === "light" ? "dark" : "light", document.getElementById("quick-theme-btn"));
+                    setLiquidMode(state.liquidMode === "light" ? "dark" : "light", from);
                     return;
                 }
                 if (state.pack === "jellykit") {
-                    state.jellykitMode = state.jellykitMode === "light" ? "dark" : "light";
-                    saveState(); applySettings();
-                    showToast(state.jellykitMode === "light" ? "Jellykit açık görünüm uygulandı." : "Jellykit koyu görünüm uygulandı.");
+                    setJellykitMode(state.jellykitMode === "light" ? "dark" : "light", from);
+                    return;
+                }
+                if (state.pack === "ios") {
+                    setIosMode(state.iosMode === "light" ? "dark" : "light", from);
                     return;
                 }
                 const next = state.theme === "light" ? "dark" : "light";
-                setThemeMode(next);
-                showToast(next === "dark" ? "Loş Koyu tema aktif." : "Aydınlık tema aktif.");
+                setThemeMode(next, from, true);
             });
-            document.getElementById("theme-dark-btn").addEventListener("click", () => setThemeMode("dark"));
-            document.getElementById("theme-light-btn").addEventListener("click", () => setThemeMode("light"));
+            document.getElementById("theme-dark-btn").addEventListener("click", (e) => setThemeMode("dark", e.currentTarget));
+            document.getElementById("theme-light-btn").addEventListener("click", (e) => setThemeMode("light", e.currentTarget));
 
             // Fare imleci görünümü seçimi (YALNIZCA Klasik Neon Stüdyo temasında ve masaüstünde aktif)
             document.getElementById("cursor-style-grid").addEventListener("click", (e) => {
@@ -8550,10 +8554,7 @@ if (durum == "Aktif")
                 }
                 const modeBtn = e.target.closest("[data-jellykit-mode]");
                 if (modeBtn) {
-                    state.pack = "jellykit";
-                    state.jellykitMode = modeBtn.dataset.jellykitMode === "light" ? "light" : "dark";
-                    saveState(); applySettings();
-                    showToast(state.jellykitMode === "light" ? "Jellykit açık görünüm uygulandı." : "Jellykit koyu görünüm uygulandı.");
+                    setJellykitMode(modeBtn.dataset.jellykitMode === "light" ? "light" : "dark", modeBtn);
                     return;
                 }
                 const b = e.target.closest("[data-pack-btn]");
@@ -8573,12 +8574,9 @@ if (durum == "Aktif")
                             : "Klasik Neon Stüdyo tema paketi uygulandı.";
                 showToast(toastMsg);
             });
-            ["accent-swatches", "theme-dark-btn", "theme-light-btn", "quick-theme-btn"].forEach((id) => {
-                document.getElementById(id).addEventListener("click", () => {
-                    if (id === "quick-theme-btn" && (state.pack === "jellykit" || state.pack === "liquid")) return;
-                    if (!isClassicPack(state.pack)) { state.pack = "classic"; saveState(); }
-                }, true);
-            });
+            document.getElementById("accent-swatches").addEventListener("click", () => {
+                if (!isClassicPack(state.pack)) { state.pack = "classic"; saveState(); }
+            }, true);
 
             // Jellykit kenar çubuğu: üst menüdeki asıl düğmeleri tetikler, kendi mantığı yoktur
             (() => {
