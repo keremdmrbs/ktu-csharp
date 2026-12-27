@@ -1,3 +1,4 @@
+import { invitePanel, setupInvites } from "./exam-admin.js";
 
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getFirestore, doc, serverTimestamp, collection, query, orderBy, limit, onSnapshot, setDoc, addDoc, updateDoc, deleteDoc, arrayUnion, increment } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
@@ -1741,7 +1742,7 @@ class Program
                     status: response.status,
                     message: response.status === 429
                         ? "Çok fazla deneme yaptınız, 1 dakika sonra tekrar deneyin."
-                        : response.status === 403
+                        : response.status === 403 && !payload.examToken
                             ? "Çok fazla başarısız deneme nedeniyle erişiminiz 24 saat engellendi."
                             : result.error || "Lisans doğrulanamadı."
                 };
@@ -2759,7 +2760,7 @@ if (durum == "Aktif")
             keyModal.classList.add("hidden");
             keyModal.classList.remove("flex");
             refreshAllViews();
-            showToast("Misafir önizleme moduna geçildi.", true);
+            if (!examSession) showToast("Misafir önizleme moduna geçildi.", true);
         }
 
         function updateLicenseUI() {
@@ -2864,6 +2865,7 @@ if (durum == "Aktif")
                 nameBlock.classList.add("hidden");
                 resetBlock.classList.add("hidden");
             }
+            inviteBanner();
         }
 
         // ---------------------------------------------------------------------
@@ -4016,11 +4018,88 @@ if (durum == "Aktif")
         function prepLevelClass(level) {
             return level === "Kolay" ? "prep-level-easy" : level === "Zor" ? "prep-level-hard" : "prep-level-medium";
         }
+        let examSession = null;
+        let inviteGeneration = 0;
+        function stopInvite() {
+            inviteGeneration++;
+            if (!examSession) return;
+            clearInterval(examSession.clock);
+            clearInterval(examSession.poll);
+            examSession = null;
+            FINAL_PREP_TASKS = [];
+            FINAL_PREP_QUESTIONS = [];
+            for (const id of ["prep-task-list", "prep-task-title", "prep-task-desc", "prep-task-hint",
+                "prep-task-feedback", "prep-quiz-container"]) document.getElementById(id).replaceChildren();
+            document.getElementById("prep-code-editor").value = "";
+            updateLicenseUI();
+            renderFinalPrepPage();
+        }
+        function inviteBanner() {
+            if (!examSession) return;
+            const minutes = Math.max(0, Math.ceil((examSession.until - Date.now()) / 60000));
+            const time = [Math.floor(minutes / 1440) + " gün", Math.floor(minutes / 60) % 24 + " saat",
+                minutes % 60 + " dk"].filter(part => !part.startsWith("0 ")).join(" ");
+            document.getElementById("guest-banner-title").textContent = "Sınava Hazırlık";
+            document.getElementById("guest-banner-description").textContent = "· " + time + " kaldı";
+            if (!demoMode) {
+                document.getElementById("nav-license-text").textContent = "Sınav Misafiri";
+                document.getElementById("drawer-license-desc").textContent = "Sınava hazırlık açık. Diğer içerikler için lisans anahtarı gir.";
+            }
+        }
+        async function enterInvite() {
+            if (!location.hash.startsWith("#sinav/")) return;
+            if (state.authorized && !demoMode) {
+                switchPageView("prep");
+                return;
+            }
+            stopInvite();
+            const generation = inviteGeneration;
+            const examToken = location.hash.slice(7);
+            const deviceId = getDeviceId();
+            async function refresh(checkOnly) {
+                const sent = Date.now();
+                const result = await requestContentApi({ examToken, deviceId, checkOnly });
+                if (generation !== inviteGeneration || (state.authorized && !demoMode)) return;
+                if (!result.ok || !(result.remaining > Date.now() - sent)) {
+                    stopInvite();
+                    const message = result.message || "Sınav erişimi sona erdi.";
+                    const box = document.getElementById("key-error-box");
+                    box.textContent = message;
+                    box.classList.remove("hidden");
+                    showToast(message, true);
+                    return;
+                }
+                if (checkOnly) {
+                    examSession.until = sent + result.remaining;
+                    return;
+                }
+                FINAL_PREP_TASKS = result.tasks;
+                FINAL_PREP_QUESTIONS = result.questions;
+                if (!demoMode) state.guestMode = true;
+                examSession = {
+                    until: sent + result.remaining,
+                    clock: setInterval(() => {
+                        if (Date.now() >= examSession.until) {
+                            stopInvite();
+                            showToast("Sınav erişimi sona erdi.", true);
+                        } else inviteBanner();
+                    }, 1000),
+                    poll: setInterval(() => refresh(true), 30000)
+                };
+                document.body.classList.remove("content-locked");
+                document.getElementById("key-modal").classList.add("hidden");
+                document.getElementById("key-modal").classList.remove("flex");
+                updateLicenseUI();
+                switchPageView("prep");
+            }
+            await refresh(false);
+        }
+
         function renderFinalPrepPage() {
             const content = document.getElementById("prep-content");
             const lock = document.getElementById("prep-guest-lock");
             if (!content || !lock) return;
-            if (!state.authorized) {
+            if (!state.authorized && !examSession) {
                 content.classList.add("hidden");
                 lock.classList.remove("hidden");
                 return;
@@ -4139,6 +4218,7 @@ if (durum == "Aktif")
         }
 
         function switchPageView(page, scrollTargetId = null) {
+            if (examSession && !state.authorized && page !== "home" && page !== "prep") return openLicenseModal(true);
             currentPageView = page;
             if (page !== "home") cancelWeekTransitions();
             const views = {
@@ -4209,6 +4289,7 @@ if (durum == "Aktif")
             }
         }
         function openStudy(mode) {
+            if (examSession && !state.authorized) return openLicenseModal(true);
             if (mode) studyUi.mode = mode;
             currentPageView = "study";
             cancelWeekTransitions();
@@ -5856,6 +5937,7 @@ if (durum == "Aktif")
         }
 
         function updateLicenseStateFromApi(result) {
+            stopInvite();
             demoMode = result.isDemo === true;
             state.demoMode = demoMode;
             state.googleLinked = result.isGoogleLinked === true;
@@ -6336,6 +6418,7 @@ if (durum == "Aktif")
                     <input id="ab-text" placeholder="Sitenin en üstünde görünecek kısa duyuru" maxlength="160" class="${IN}">
                     <select id="ab-level" class="${IN}"><option value="info">Bilgi (mavi)</option><option value="warn">Uyarı (sarı)</option><option value="urgent">Acil (kırmızı)</option></select>
                     <div class="flex gap-2"><button data-act="ann-save" class="${BT}bg-sky-500 text-slate-950">Yayınla</button><button data-act="ann-off" class="${BT}bg-white/10">Bandı Kapat</button></div>`)}
+                  ${sect("Sınav misafir erişimi", invitePanel(IN, BT))}
                   ${sect("Sınav Tarihleri", `<div id="admin-exams" class="space-y-4"></div>
                     <label class="flex items-center gap-2 text-xs text-slate-300"><input id="ae-notify" type="checkbox" checked> Kaydedince bildirim de yayınla</label>
                     <button data-act="save-exams" class="${BT}bg-sky-500 text-slate-950">Sınav Tarihlerini Kaydet</button>`)}
@@ -6554,7 +6637,9 @@ if (durum == "Aktif")
                 });
             });
 
+            const watchInvites = setupInvites(db, showToast);
             onAuthStateChanged(auth, (user) => {
+                watchInvites(user);
                 A("admin-login").classList.toggle("hidden", !!user);
                 A("admin-panel").classList.toggle("hidden", !user);
                 A("admin-logout").classList.toggle("hidden", !user);
@@ -7334,7 +7419,9 @@ if (durum == "Aktif")
             setInterval(updateDynamicGreeting, 15 * 60 * 1000);
             initCursorAndMagnetic();
             startCloudSync();
-            void restoreStoredLicense().then(() => maybeShowGoogleLinkPrompt());
+            const restored = restoreStoredLicense();
+            void restored.then(() => { maybeShowGoogleLinkPrompt(); return enterInvite(); });
+            window.addEventListener("hashchange", () => { void restored.then(enterInvite); });
             void licenseAuthReady.then(() => {
                 if (!licenseAuth) return;
                 onAuthStateChanged(licenseAuth, (user) => {
@@ -7678,7 +7765,7 @@ if (durum == "Aktif")
             document.getElementById("onboarding-theme-btn").addEventListener("click", () => { finishOnboarding(); openThemeCreator(); });
 
             checkTempLicenseExpiry(false);
-            if (state.authorized || state.guestMode) {
+            if (state.authorized || (state.guestMode && !location.hash.startsWith("#sinav/"))) {
                 document.body.classList.remove("content-locked");
                 keyModal.classList.add("hidden");
                 keyModal.classList.remove("flex");

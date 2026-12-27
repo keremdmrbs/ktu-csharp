@@ -1,3 +1,4 @@
+import { examInvite } from "../lib/exam-invite.js";
 import crypto from "node:crypto";
 import net from "node:net";
 import { getAuth } from "firebase-admin/auth";
@@ -557,6 +558,7 @@ export default async function contentHandler(req, res) {
     let db;
     try {
         db = getDatabase();
+        if (Object.hasOwn(body, "examToken")) return await examInvite(db, req.headers.host, body, res);
         if (hasLicenseKey) {
             clientIp = getClientIp(req);
             if (!clientIp) {
