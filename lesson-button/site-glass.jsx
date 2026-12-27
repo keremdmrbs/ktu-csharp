@@ -77,7 +77,7 @@ function sync() {
                 tint={mode === 'github' ? .78 : mode === 'news' ? .76 : mode === 'primary' || mode === 'danger' ? .92 : mode === 'selected' ? (dark ? .54 : .76) : (dark ? .28 : .6)}
                 blur={2} optics={optics(mode)}
                 except="#final-prep-fab, #notes-fab"
-                swell={!motion.matches && !host.disabled && !['guide-info-icon', 'final-prep-fab', 'github-repo-link'].includes(host.id)}
+                swell={!motion.matches && !host.disabled && !['guide-info-icon', 'github-repo-link'].includes(host.id)}
                 pull={false}
             />,
             host, String(keys.get(host)),

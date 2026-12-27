@@ -877,12 +877,14 @@
     </aside>
 
 
-    <button id="final-prep-fab" data-glass-skip type="button" class="fixed bottom-5 right-4 sm:right-5 z-[34] liquid-glass-strong px-4 py-3 rounded-2xl text-xs font-semibold t-primary flex items-center gap-2 cursor-pointer" title="Sınava Hazırlık sayfasını aç" aria-label="Sınava Hazırlık sayfasını aç">
+    <button id="final-prep-fab" data-ktu-glass-scope data-glass-skip type="button" class="fixed bottom-5 right-4 sm:right-5 z-[34] liquid-glass-strong px-4 py-3 rounded-2xl text-xs font-semibold t-primary flex items-center gap-2 cursor-pointer" title="Sınava Hazırlık sayfasını aç" aria-label="Sınava Hazırlık sayfasını aç">
         <span class="prep-fab-icon" aria-hidden="true">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M12 3 2.8 19a1.4 1.4 0 0 0 1.2 2.1h16a1.4 1.4 0 0 0 1.2-2.1L12 3Z"/><path d="M12 9v4.5M12 17.2h.01"/></svg>
         </span>
-        <span class="prep-fab-idle">Güz Dönemi Bitti</span>
-        <span class="prep-fab-hover">Sınava Hazırlık</span>
+        <span class="prep-fab-labels" aria-hidden="true">
+            <span class="prep-fab-idle">Güz Dönemi Bitti</span>
+            <span class="prep-fab-hover">Sınava Hazırlık</span>
+        </span>
     </button>
 
     <div id="app-shell" class="relative z-10 min-h-screen flex flex-col">

@@ -374,17 +374,22 @@
             border: 1px solid rgba(var(--accent-rgb), .42);
             background: linear-gradient(135deg, rgba(var(--accent-rgb), .20), rgba(var(--accent-rgb), .055));
             box-shadow: 0 8px 28px -18px rgba(var(--accent-rgb), .58), inset 0 1px 0 rgba(255,255,255,.10);
-            transition: transform .28s cubic-bezier(.22,1,.36,1), border-color .28s ease, box-shadow .28s ease, gap .28s ease;
+            transition: transform .28s cubic-bezier(.22,1,.36,1), border-color .28s ease, box-shadow .28s ease;
         }
         #final-prep-fab::after { content:""; position:absolute; z-index:-1; inset:-3px; border:1px solid rgba(var(--accent-rgb),.2); border-radius:inherit; pointer-events:none; animation:prepFabHalo 1.6s ease-in-out infinite; }
         #final-prep-fab .prep-fab-icon { color: var(--accent); display:flex; align-items:center; flex:none; }
-        #final-prep-fab .prep-fab-idle, #final-prep-fab .prep-fab-hover { white-space:nowrap; overflow:hidden; transition:max-width .28s ease, opacity .22s ease, transform .28s ease; }
-        #final-prep-fab .prep-fab-idle { max-width:112px; opacity:1; }
-        #final-prep-fab .prep-fab-hover { max-width:0; opacity:0; transform:translateX(-4px); }
+        /* Her iki etiket aynı grid hücresindedir; geçiş boyunca butonun ölçüsü değişmez. */
+        #final-prep-fab .prep-fab-labels { display:grid; align-items:center; justify-items:center; flex:none; }
+        #final-prep-fab .prep-fab-idle, #final-prep-fab .prep-fab-hover {
+            grid-area:1 / 1; white-space:nowrap;
+            transition:opacity .22s ease, transform .28s cubic-bezier(.25,.8,.25,1);
+        }
+        #final-prep-fab .prep-fab-idle { opacity:1; transform:translateY(0); }
+        #final-prep-fab .prep-fab-hover { opacity:0; transform:translateY(3px); }
         #final-prep-fab:hover, #final-prep-fab:focus-visible { transform:translateY(-3px) scale(1.025); border-color:rgba(var(--accent-rgb),.72); box-shadow:0 12px 38px -14px rgba(var(--accent-rgb),.82), 0 0 24px -10px rgba(var(--accent-rgb),.66), inset 0 1px 0 rgba(255,255,255,.16); outline:none; }
         html.simple-mode #final-prep-fab::after { animation:none; }
-        #final-prep-fab:hover .prep-fab-idle, #final-prep-fab:focus-visible .prep-fab-idle { max-width:0; opacity:0; }
-        #final-prep-fab:hover .prep-fab-hover, #final-prep-fab:focus-visible .prep-fab-hover { max-width:132px; opacity:1; transform:translateX(0); }
+        #final-prep-fab:is(:hover,:focus-visible) .prep-fab-idle { opacity:0; transform:translateY(-3px); }
+        #final-prep-fab:is(:hover,:focus-visible) .prep-fab-hover { opacity:1; transform:translateY(0); }
         .prep-level-pill { display:inline-flex; align-items:center; border-radius:999px; padding:.32rem .65rem; font-size:.65rem; font-weight:800; letter-spacing:.06em; white-space:nowrap; }
         .prep-level-easy { background:rgba(16,185,129,.14); border:1px solid rgba(16,185,129,.34); color:#6ee7b7; }
         .prep-level-medium { background:rgba(245,158,11,.14); border:1px solid rgba(245,158,11,.34); color:#fcd34d; }
@@ -392,7 +397,6 @@
         .prep-question-option:disabled { cursor:default; }
         @media (max-width:520px) {
             #final-prep-fab { right:.8rem; bottom:.85rem; padding:.7rem .85rem; }
-            #final-prep-fab .prep-fab-idle { max-width:104px; }
         }
 
 
@@ -1628,7 +1632,7 @@ html[data-pack="liquid"] .tok-type { color:var(--lg-type) !important; } html[dat
 html[data-pack="liquid"] :is(#settings-drawer,#prefs-popover,#notif-popover,#notes-panel,#timer-expanded-popover,#toast-box > div,#welcome-modal > div) {
   background:var(--lg-pop) !important; color:var(--lg-fg); border:1px solid var(--lg-border) !important; border-radius:18px !important; box-shadow:0 16px 48px -12px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.05) !important; }
 html[data-pack="liquid"] #settings-drawer { border-radius:0 !important; border-width:0 0 0 1px !important; }
-html[data-pack="liquid"] #notes-fab { border-radius:999px !important; background:color-mix(in srgb,var(--lg-surface) 70%,transparent) !important; -webkit-backdrop-filter:blur(16px) saturate(160%) !important; backdrop-filter:blur(16px) saturate(160%) !important; }
+html[data-pack="liquid"] :is(#notes-fab,#final-prep-fab) { border-radius:999px !important; background:color-mix(in srgb,var(--lg-surface) 70%,transparent) !important; -webkit-backdrop-filter:blur(16px) saturate(160%) !important; backdrop-filter:blur(16px) saturate(160%) !important; }
 html[data-pack="liquid"] #guest-banner > div { border-radius:999px; }
 
 /* ---------- Alt bilgi ---------- */
@@ -3535,23 +3539,24 @@ html[data-pack="liquid"] #final-prep-fab[data-ktu-glass]:hover { box-shadow:none
 }
 html.simple-mode #study-page-view button { transition:none !important; transform:none !important; }
 
-/* Sabit aksiyonlar ayrı katmanda: camın geniş canvas'ı komşu içeriklere taşmasın.
-   Hazırlık düğmesinin ışığı ve iki etiketi kendi kapsülünde kalır. */
-html[data-pack="liquid"] #final-prep-fab[data-ktu-glass],
-html[data-pack="liquid"] #final-prep-fab[data-ktu-glass][data-glass-ready] {
-    overflow:hidden !important;
+/* Notlarım ile aynı kapsül, aynı LiquidGlass yay tepkisi. Hazırlık butonu
+   bağımsız cam kapsamındadır; ayar paneliyle birleşmez, LED görünmeye devam eder.
+   İki etiketin geçişi yalnızca opacity/transform ile, sabit boyutta yapılır. */
+html[data-pack="liquid"] #final-prep-fab {
     isolation:isolate;
     z-index:34;
+    padding:.75rem 1rem;
+    transition:none;
 }
-html[data-pack="liquid"] #final-prep-fab[data-ktu-glass]:is(:hover,:focus-visible) {
-    transform:translateY(-2px);
+html[data-pack="liquid"] #final-prep-fab[data-ktu-glass],
+html[data-pack="liquid"] #final-prep-fab[data-ktu-glass][data-glass-ready] {
+    overflow:visible !important;
 }
-html[data-pack="liquid"] #final-prep-fab[data-ktu-glass] > .prep-fab-idle,
-html[data-pack="liquid"] #final-prep-fab[data-ktu-glass] > .prep-fab-hover {
-    min-width:0;
-    flex-shrink:1;
-    transition:max-width .32s cubic-bezier(.25,.8,.25,1), opacity .18s ease, transform .28s ease;
+html[data-pack="liquid"] #final-prep-fab:is(:hover,:focus-visible) {
+    transform:none;
 }
+html.simple-mode #final-prep-fab .prep-fab-idle,
+html.simple-mode #final-prep-fab .prep-fab-hover { transition:none !important; }
 /* GitHub: önceki koyu kimlik, mor/sarı şeritler ve link davranışı korunur.
    Camın kendisi genişleme sırasında taşmadan ölçüsünü takip eder. */
 html[data-pack="liquid"] #github-repo-link[data-ktu-glass],
