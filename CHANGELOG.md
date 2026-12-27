@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.14.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.13.1...v1.14.0) (2026-12-27)
+
+
+### Features
+
+* **ui:** customize LiquidGlass surfaces and mobile navigation ([530d3f0](https://github.com/keremdmrbs/ktu-csharp/commit/530d3f02a1e5b4accd7dffb25599f44579a5a7b7))
+
 ## [1.13.1](https://github.com/keremdmrbs/ktu-csharp/compare/v1.13.0...v1.13.1) (2026-12-27)
 
 
