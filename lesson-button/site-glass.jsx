@@ -13,6 +13,7 @@ const SELECTOR = [
     '#practice-check-btn', '#practice-solution-btn',
     '#save-name-btn', '#reset-progress-btn', '#confirm-reset-yes', '#confirm-reset-no',
     '#settings-drawer [data-lg18-open]', '#github-repo-link',
+    '#ktu-color-dialog[open] .ktu-color-footer button', '#ktu-color-dialog[open] .ktu-color-close', '#ktu-color-dialog[open] .ktu-color-eyedrop:not([hidden])',
     '.exam-type-filter-btn', '.exam-filter-btn',
     '[data-prep-mode]', '#prep-task-check-btn', '#prep-task-solution-btn',
     '[data-prep-filter]:not([data-prep-filter="all"])',
@@ -56,7 +57,16 @@ function appearance() {
     }
 }
 
+function pickerAccent() {
+    const value = document.getElementById('ktu-color-dialog')?.style.getPropertyValue('--picker-color').trim()
+    return /^#[0-9a-f]{6}$/i.test(value || '') ? value.toLowerCase() : '#3291ff'
+}
+function paleTint(hex) {
+    return '#' + [1,3,5].map(i => Math.round(255*.52 + parseInt(hex.slice(i,i+2),16)*.48).toString(16).padStart(2,'0')).join('')
+}
 function modeOf(host) {
+    if (host.classList.contains('ktu-color-apply')) return 'picker-primary'
+    if (host.closest('#ktu-color-dialog')) return 'picker-clear'
     if (host.id === 'drawer-activate-btn') return 'license-neutral'
     if (host.id === 'banner-activate-btn') return host.classList.contains('bg-sky-400') ? 'license-blue' : 'license-amber'
     if (host.classList.contains('google-led-button')) return 'google'
@@ -86,13 +96,14 @@ function sync() {
     const dark = !html.classList.contains('light')
     const { accent, blur, transparency, mobile } = appearance()
     previousAppearance = JSON.stringify({ accent, blur, transparency, mobile })
+    const pickerColor = document.getElementById('ktu-color-dialog')?.open ? pickerAccent() : ''
     const signature = hosts.map(host => {
         if (!keys.has(host)) keys.set(host, ++nextKey)
         const mode = modeOf(host)
         if (host.dataset.ktuGlass !== mode) host.dataset.ktuGlass = mode
         if (!host.hasAttribute('data-glass-host')) host.setAttribute('data-glass-host', '')
         return keys.get(host) + ':' + mode + ':' + host.disabled
-    }).join('|') + ':' + dark + ':' + motion.matches + ':' + previousAppearance
+    }).join('|') + ':' + dark + ':' + motion.matches + ':' + previousAppearance + ':' + pickerColor
     if (signature === previousSignature) return
     previousSignature = signature
     // Keep the host markers and CSS glass style; do not mount GPU layers without WebGL2.
@@ -101,7 +112,11 @@ function sync() {
     const strong = dark ? '#f2f3f5' : '#141820'
     // Düğmenin var olan zemin/yazı kontrastına uygun cam rengi.
     const license = mode => mode.startsWith('license-')
-    const optics = mode => license(mode) ? {
+    const optics = mode => mode === 'picker-primary' || mode === 'picker-clear' ? {
+        tintColor: mode === 'picker-primary' ? paleTint(pickerColor || '#3291ff') : (dark ? '#252933' : '#eef0f5'),
+        refraction: .68, reflection: .65, rim: .75, mirror: .4,
+        borderColor: dark ? '#fff' : '#242936', borderAlpha: .16, shadow: .36,
+    } : license(mode) ? {
         tintColor: mode === 'license-neutral' ? (dark ? '#dce1e8' : '#141820') : mode === 'license-blue' ? '#70c7ec' : '#e8bb49',
         refraction: .34, reflection: .32, rim: .42, mirror: .24,
         borderColor: '#fff', borderAlpha: .12, shadow: .24,
@@ -116,8 +131,8 @@ function sync() {
     })
     flushSync(() => root.render(hosts.map(host => {
         const mode = modeOf(host)
-        const baseTint = license(mode) ? .93 : mode === 'google' ? (dark ? .76 : .9) : mode === 'key-primary' ? .94 : mode === 'github' ? .78 : mode === 'news' ? (dark ? .82 : .92) : mode === 'primary' || mode === 'danger' ? .92 : mode === 'selected' ? (dark ? .54 : .76) : (dark ? .28 : .6)
-        const minTint = license(mode) ? .86 : mode === 'google' ? (dark ? .62 : .78) : mode === 'key-primary' ? .86 : ['primary', 'danger'].includes(mode) ? .78 : ['github', 'news'].includes(mode) ? .62 : mode === 'selected' || !dark ? .30 : .12
+        const baseTint = mode === 'picker-primary' ? .94 : mode === 'picker-clear' ? .82 : license(mode) ? .93 : mode === 'google' ? (dark ? .76 : .9) : mode === 'key-primary' ? .94 : mode === 'github' ? .78 : mode === 'news' ? (dark ? .82 : .92) : mode === 'primary' || mode === 'danger' ? .92 : mode === 'selected' ? (dark ? .54 : .76) : (dark ? .28 : .6)
+        const minTint = mode === 'picker-primary' ? .86 : mode === 'picker-clear' ? .70 : license(mode) ? .86 : mode === 'google' ? (dark ? .62 : .78) : mode === 'key-primary' ? .86 : ['primary', 'danger'].includes(mode) ? .78 : ['github', 'news'].includes(mode) ? .62 : mode === 'selected' || !dark ? .30 : .12
         const scoped = !!host.closest(PANEL_BACKDROP)
         return createPortal(
             <GlassLayer
@@ -126,7 +141,7 @@ function sync() {
                 blur={liquidBlur(2, blur, mobile)} optics={optics(mode)}
                 backdrop={scoped ? PANEL_BACKDROP : undefined}
                 except={scoped ? ALWAYS_EXCEPT : ALWAYS_EXCEPT + ', ' + FLOATING_OVERLAYS}
-                swell={(!license(mode) || mode === 'license-neutral') && mode !== 'google' && !motion.matches && !host.disabled && !['guide-info-icon', 'github-repo-link'].includes(host.id)}
+                swell={mode !== 'google' && !motion.matches && !host.disabled && !['guide-info-icon', 'github-repo-link'].includes(host.id)}
                 pull={false}
             />,
             host, String(keys.get(host)),
@@ -140,14 +155,15 @@ const observer = new MutationObserver(changes => {
     if (changes.some(change => {
         if (change.type === 'attributes') {
             if (change.target === document.documentElement) return change.attributeName !== 'style' || JSON.stringify(appearance()) !== previousAppearance
-            return change.target.matches?.(SELECTOR)
+            return change.target.id === 'ktu-color-dialog' || change.target.matches?.(SELECTOR)
         }
         return [...change.addedNodes, ...change.removedNodes].some(node =>
             node.nodeType === 1 && (node.matches(SELECTOR) || node.querySelector(SELECTOR)))
     })) schedule()
 })
 observer.observe(document.body, { childList: true, subtree: true, attributes: true,
-    attributeFilter: ['class', 'disabled', 'aria-pressed', 'data-pack'] })
+    attributeFilter: ['class', 'disabled', 'aria-pressed', 'data-pack', 'open', 'hidden'] })
 observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-pack', 'style'] })
+document.addEventListener('ktu:picker-color', schedule)
 motion.addEventListener('change', schedule)
 schedule()

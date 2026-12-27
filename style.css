@@ -4112,3 +4112,21 @@ html.simple-mode button[data-swatch-shape]:hover { transform:none; }
     html[data-pack="liquid"]:not(.simple-mode) #drawer-activate-btn[data-ktu-glass]:not([data-glass-ready]):hover { scale:1.025; }
     html[data-pack="liquid"]:not(.simple-mode) #drawer-activate-btn[data-ktu-glass]:not([data-glass-ready]):active { scale:.98; }
 }
+
+/* Glass canvases have decorative overflow. Clip only the horizontal axis;
+   retain the vertical scroll for small or zoomed displays. */
+#ktu-color-dialog { overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; }
+.ktu-color-controls { overflow-x:clip; overflow-y:visible; }
+.ktu-color-footer > button { min-width:0; position:relative; }
+#ktu-color-dialog .ktu-color-apply[data-glass-ready] { color:#101722; }
+#ktu-color-dialog .ktu-color-cancel[data-glass-ready] { color:var(--cp-fg); }
+@media(prefers-reduced-motion:no-preference) {
+    html[data-pack="liquid"]:not(.simple-mode) :is(#banner-activate-btn,#ktu-color-dialog .ktu-color-footer button,#ktu-color-dialog .ktu-color-close,#ktu-color-dialog .ktu-color-eyedrop)[data-ktu-glass]:not([data-glass-ready]) {
+        transition:scale .24s cubic-bezier(.2,.8,.2,1),filter .2s ease;
+    }
+    html[data-pack="liquid"]:not(.simple-mode) :is(#banner-activate-btn,#ktu-color-dialog .ktu-color-footer button,#ktu-color-dialog .ktu-color-close,#ktu-color-dialog .ktu-color-eyedrop)[data-ktu-glass]:not([data-glass-ready]):not(:disabled):hover { scale:1.035; }
+    html[data-pack="liquid"]:not(.simple-mode) :is(#banner-activate-btn,#ktu-color-dialog .ktu-color-footer button,#ktu-color-dialog .ktu-color-close,#ktu-color-dialog .ktu-color-eyedrop)[data-ktu-glass]:not([data-glass-ready]):not(:disabled):active { scale:.98; }
+}
+/* Limit the decorative footer-lens shadow so it cannot create a phantom
+   scrollbar; the 9px paint margin keeps the glass swell visible. */
+.ktu-color-footer { overflow:clip; overflow-clip-margin:9px; }

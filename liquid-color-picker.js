@@ -37,6 +37,7 @@ function install() {
     if (!sources.length) return;
     const dialog = document.createElement('dialog');
     dialog.id='ktu-color-dialog';
+    dialog.setAttribute('data-ktu-glass-backdrop','');
     dialog.setAttribute('aria-labelledby','ktu-color-title');
     dialog.innerHTML=`
       <div class="ktu-color-head">
@@ -126,6 +127,7 @@ function install() {
     function render({keepHex=false}={}) {
         color = hsvToHex(state);
         dialog.style.setProperty('--picker-color', color);
+        if(dialog.open) dialog.dispatchEvent(new Event('ktu:picker-color',{bubbles:true}));
         applyLiquidPreviewShape($('.ktu-color-preview .ktu-color-orb'),color);
         dialog.style.setProperty('--picker-hue', `hsl(${state.h} 100% 50%)`);
         cursor.style.left = `${state.s*100}%`;
