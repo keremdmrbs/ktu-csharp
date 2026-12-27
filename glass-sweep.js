@@ -126,8 +126,10 @@
 
         requestAnimationFrame(() => {
             overlay.classList.add("is-gathering");
-            window.setTimeout(() => {
+            requestAnimationFrame(() => {
                 overlay.classList.add("is-striking");
+            });
+            window.setTimeout(() => {
                 onTurn();
                 document.documentElement.classList.remove("lg-sweep-leaning");
                 document.documentElement.classList.add("lg-sweep-snapping");
@@ -135,10 +137,10 @@
             window.setTimeout(() => {
                 overlay.classList.add("is-releasing");
                 document.documentElement.classList.remove("lg-sweep-snapping");
-            }, 520);
+            }, 560);
             activeSweepCleanup = window.setTimeout(() => {
                 overlay.remove();
-            }, 1150);
+            }, 1220);
         });
     }
 

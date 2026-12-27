@@ -3484,7 +3484,8 @@ html.mobile-ui-mode #mobile-ui-dock { pointer-events: auto; }
 }
 
 
-/* ===== Liquid Glass Sweep v3: sayfa eğilimi + 4 tonlu wake dalgası + tik geçişi ===== */
+
+/* ===== Liquid Glass Sweep v4: çalışan wake geçişi + kesin görünür buton durumu ===== */
 html.lg-sweep-leaning #app-shell {
     transform: scale(0.985) translateY(2px);
     transform-origin: center center;
@@ -3505,17 +3506,17 @@ html:not(.lg-sweep-leaning):not(.lg-sweep-snapping) #app-shell {
     pointer-events: none;
     overflow: hidden;
     opacity: 0;
-    transition: opacity 280ms cubic-bezier(.22,1,.36,1);
+    transition: opacity 240ms cubic-bezier(.22,1,.36,1);
 }
 .lg-sweep-page-overlay.is-gathering {
-    opacity: 0.72;
+    opacity: 0.85;
 }
 .lg-sweep-page-overlay.is-striking {
     opacity: 1;
 }
 .lg-sweep-page-overlay.is-releasing {
     opacity: 0;
-    transition: opacity 560ms cubic-bezier(.22,1,.36,1);
+    transition: opacity 520ms cubic-bezier(.22,1,.36,1);
 }
 
 .lg-sweep-wake {
@@ -3525,19 +3526,19 @@ html:not(.lg-sweep-leaning):not(.lg-sweep-snapping) #app-shell {
     background: linear-gradient(
         var(--sw-angle, 90deg),
         transparent 0%,
-        color-mix(in srgb, var(--sw-c0, #0d4d1e) 22%, transparent) 24%,
-        color-mix(in srgb, var(--sw-c1, #3fae2a) 34%, transparent) 48%,
-        color-mix(in srgb, var(--sw-c2, #86d44a) 42%, transparent) 70%,
-        color-mix(in srgb, var(--sw-c3, #e4f5dc) 58%, transparent) 86%,
+        color-mix(in srgb, var(--sw-c0, #0d4d1e) 35%, transparent) 22%,
+        color-mix(in srgb, var(--sw-c1, #3fae2a) 52%, transparent) 48%,
+        color-mix(in srgb, var(--sw-c2, #86d44a) 62%, transparent) 72%,
+        color-mix(in srgb, var(--sw-c3, #e4f5dc) 82%, transparent) 88%,
         transparent 100%
     );
     -webkit-backdrop-filter: blur(8px) saturate(155%);
     backdrop-filter: blur(8px) saturate(155%);
+    transition: transform 680ms cubic-bezier(.16,1,.3,1);
     will-change: transform;
 }
 .lg-sweep-page-overlay.is-striking .lg-sweep-wake {
     transform: translate3d(115%, 0, 0) skewX(-14deg);
-    transition: transform 680ms cubic-bezier(.16,1,.3,1);
 }
 
 .lg-sweep-complete-btn {
