@@ -3399,3 +3399,33 @@ html.mobile-ui-mode #mobile-ui-dock .m-dock-btn.is-active span { color: var(--tb
     html body main#top { scroll-margin-top: 5rem; }
     html body section[id], html body [id$="-section"] { scroll-margin-top: calc(4.75rem + env(safe-area-inset-top, 0px)); }
 }
+
+/* ===== GitHub butonu: yıldız daveti + sarı hızlı LED (hover / focus-visible) ===== */
+.github-repo-link .github-star { display:inline-flex; align-items:center; gap:.3rem; max-width:1rem; overflow:hidden; white-space:nowrap; transition:max-width .35s cubic-bezier(.3,1.2,.4,1); }
+.github-repo-link .github-star-icon { flex:none; width:.9rem; height:.9rem; filter:drop-shadow(0 0 3px rgba(250,204,21,.55)); transition:transform .35s cubic-bezier(.3,1.4,.5,1); }
+.github-repo-link .github-star-text { opacity:0; transform:translateX(-6px); transition:opacity .22s ease, transform .3s ease; }
+.github-repo-link:hover .github-star, .github-repo-link:focus-visible .github-star, .github-repo-link[data-star-hover="true"] .github-star { max-width:8rem; }
+.github-repo-link:hover .github-star-text, .github-repo-link:focus-visible .github-star-text, .github-repo-link[data-star-hover="true"] .github-star-text { opacity:1; transform:none; transition-delay:.06s; }
+.github-repo-link:hover .github-star-icon, .github-repo-link:focus-visible .github-star-icon, .github-repo-link[data-star-hover="true"] .github-star-icon { transform:rotate(-14deg) scale(1.12); }
+
+/* Sarı LED ayrı bir katmanda (::after): mor katmanın fazını bozmadan opaklıkla geçilir */
+.github-repo-link::after {
+    content:""; position:absolute; inset:-1px; padding:1.5px; border-radius:inherit; pointer-events:none; opacity:0;
+    background:conic-gradient(from var(--lg-a,0deg),transparent 0 40%,rgba(245,158,11,.45) 52%,#f59e0b 66%,#facc15 80%,#fde047 90%,transparent 100%);
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor;
+    mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+    filter:drop-shadow(0 0 5px rgba(250,204,21,.7));
+    animation:lg-spin 1.6s linear infinite;
+    transition:opacity .25s ease;
+}
+.github-repo-link:hover::after, .github-repo-link:focus-visible::after, .github-repo-link[data-star-hover="true"]::after { opacity:1; }
+.github-repo-link:hover::before, .github-repo-link:focus-visible::before, .github-repo-link[data-star-hover="true"]::before { opacity:.15; }
+.github-repo-link::before { transition:opacity .25s ease; }
+.github-repo-link:hover, .github-repo-link:focus-visible { border-color:#a16207; }
+html.simple-mode .github-repo-link::after { animation:none; filter:none; }
+@media (prefers-reduced-motion:reduce) {
+    .github-repo-link::after { animation:none; filter:none; }
+    .github-repo-link .github-star, .github-repo-link .github-star-text, .github-repo-link .github-star-icon { transition:none; }
+}
+@media (max-width:1023px) { .github-repo-link .github-star { display:none; } }
