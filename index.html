@@ -55,7 +55,7 @@
     <!-- =========================================================================
          1. GÜVENLİK ANAHTARI & MİSAFİR GİRİŞİ EKRANI
          ========================================================================= -->
-    <div id="key-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xl transition-opacity duration-500">
+    <div id="key-modal" data-ktu-glass-scope class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xl transition-opacity duration-500">
         <div id="key-card" class="liquid-glass-strong w-full max-w-md rounded-3xl p-7 sm:p-8 space-y-6 animate-fade-up">
             <div class="flex items-center justify-between">
                 <div class="w-12 h-12 rounded-2xl accent-soft flex items-center justify-center">
@@ -160,7 +160,7 @@
 
             <div class="pt-3 border-t border-white/10 flex items-center justify-between text-[11px] t-muted">
                 <span>SHA-256 + Bulut Korumalı</span>
-                <span class="font-mono"><span data-app-version>v1.3.0</span> • Kerem</span>
+                <span class="font-mono"><span data-app-version>v1.3.0</span> • <a class="footer-author-link" href="https://github.com/keremdmrbs" target="_blank" rel="noopener noreferrer">Kerem</a></span>
             </div>
         </div>
     </div>
@@ -247,7 +247,7 @@
          WEB UI 14 — İLK GİRİŞ REHBERİ
          ========================================================================= -->
     <!-- WEB UI 14 — Kısa ilk giriş rehberi: turun sonunda kişisel karşılama -->
-    <div id="onboarding-modal" class="fixed inset-0 z-[170] hidden items-center justify-center p-4 bg-black/75 backdrop-blur-xl">
+    <div id="onboarding-modal" data-ktu-glass-scope class="fixed inset-0 z-[170] hidden items-center justify-center p-4 bg-black/75 backdrop-blur-xl">
         <div class="onboarding-card liquid-glass-strong w-full max-w-xl rounded-[2rem] p-6 sm:p-8 animate-fade-up">
             <section data-onboard-panel="ready" class="hidden space-y-5 text-center">
                 <div class="ready-mark mx-auto w-20 h-20 rounded-full flex items-center justify-center">
@@ -273,7 +273,7 @@
     </div>
 
     <!-- Rehber turu: aktif arayüz öğesini vurgulayan katman -->
-    <div id="tour-overlay" class="fixed inset-0 z-[180] hidden" aria-live="polite">
+    <div id="tour-overlay" data-ktu-glass-scope class="fixed inset-0 z-[180] hidden" aria-live="polite">
         <div id="tour-dim"></div>
         <div id="tour-outline" aria-hidden="true"></div>
         <div id="tour-tip" class="liquid-glass-strong rounded-3xl p-5 sm:p-6">
@@ -285,7 +285,7 @@
             <p id="tour-description" class="text-xs sm:text-sm leading-relaxed t-secondary">Ana bölümler arasında buradan geçiş yapabilirsin.</p>
             <div class="flex items-center justify-between gap-3 mt-5">
                 <button id="tour-prev-btn" type="button" class="px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold t-secondary hover:bg-white/10 cursor-pointer">Geri</button>
-                <button id="tour-next-btn" type="button" class="accent-btn px-5 py-2.5 rounded-xl text-xs font-semibold cursor-pointer">Sonraki <span class="ml-1">→</span></button>
+                <button id="tour-next-btn" type="button" class="accent-btn px-5 py-2.5 rounded-xl text-xs font-semibold cursor-pointer"><span id="tour-next-label">Sonraki</span> <span class="ml-1">→</span></button>
             </div>
         </div>
     </div>
@@ -1656,6 +1656,8 @@
                     <button type="button" data-lg-go="exams">Sınav Takvimi</button>
                     <button type="button" data-lg-go="search">Ara (Ctrl K)</button>
                     <button type="button" data-lg-go="settings">Özelleştir</button>
+                    <a class="footer-ktu-link" href="https://www.ktu.edu.tr/" target="_blank" rel="noopener noreferrer">KTÜ Resmî Web Sitesi <span aria-hidden="true">↗</span></a>
+                    <a class="footer-ktu-link" href="https://www.ktu.edu.tr/oidb/akademiktakvim" target="_blank" rel="noopener noreferrer">Akademik Takvim <span aria-hidden="true">↗</span></a>
                 </nav>
             </div>
             <div class="lg-foot-line">
@@ -1680,6 +1682,10 @@
                     <div>
                         <div class="text-sm font-bold t-primary tracking-tight">Karadeniz Teknik Üniversitesi</div>
                         <div class="text-xs t-muted">Trabzon Meslek Yüksekokulu • Bilgisayar Programcılığı</div>
+                        <nav aria-label="KTÜ kaynakları" class="footer-ktu-links">
+                            <a class="footer-ktu-link" href="https://www.ktu.edu.tr/" target="_blank" rel="noopener noreferrer">KTÜ Resmî Web Sitesi <span aria-hidden="true">↗</span></a>
+                            <a class="footer-ktu-link" href="https://www.ktu.edu.tr/oidb/akademiktakvim" target="_blank" rel="noopener noreferrer">Akademik Takvim <span aria-hidden="true">↗</span></a>
+                        </nav>
                     </div>
                 </div>
 

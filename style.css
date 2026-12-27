@@ -1792,7 +1792,7 @@ html[data-pack="liquid"] .lg-hero::before, html[data-pack="liquid"] .lg-hero::af
 html[data-pack="liquid"] .lg-hero::before { inset:0; background:radial-gradient(460px circle at var(--lx) var(--ly),rgba(var(--lg-brand-rgb),.17),transparent 62%); }
 html[data-pack="liquid"] .lg-hero::after { width:42vmax; height:42vmax; right:-14vmax; bottom:-18vmax; border-radius:50%; background:radial-gradient(circle,rgba(150,110,255,.2),transparent 65%); filter:blur(30px); animation:lg-orb2 16s ease-in-out infinite; }
 html[data-pack="liquid"] .lg-pill i { animation:lg-ping 2.2s ease-out infinite; }
-html[data-pack="liquid"] #lg-h1 { background:linear-gradient(100deg,var(--lg-fg) 38%,var(--lg-brand) 50%,var(--lg-fg) 62%) 0 0/250% 100%; -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:transparent; animation:lg-rise .9s var(--lg-out) both,lg-sheen 7s linear 1.4s infinite; padding-bottom:.08em; }
+html[data-pack="liquid"] #lg-h1 { background:linear-gradient(100deg,var(--lg-fg) 38%,var(--lg-brand) 50%,var(--lg-fg) 62%) 0 0/250% 100%; -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:transparent; animation:lg-rise .9s var(--lg-out) both,lg-sheen 7s linear 1.4s infinite; padding-top:.12em; padding-bottom:.08em; }
 html[data-pack="liquid"] .lg-pill { transition:transform .25s var(--lg-out),border-color .25s ease; } html[data-pack="liquid"] .lg-pill:hover { transform:translateY(-2px) scale(1.04); border-color:var(--lg-brand); }
 html[data-pack="liquid"] .lg-fact { transition:background-color .3s ease; } html[data-pack="liquid"] .lg-fact:hover { background:var(--lg-surface); }
 html[data-pack="liquid"] .lg-fact b { transition:transform .4s var(--lg-out); } html[data-pack="liquid"] .lg-fact:hover b { transform:translateY(-4px) scale(1.04); transform-origin:left bottom; }
@@ -2586,10 +2586,28 @@ html.light .lg17-seg b { background:rgba(255,255,255,.7); border-color:rgba(0,0,
 .lg18-picker { max-width:31rem; margin:.65rem auto 0; padding:.65rem .75rem; border:1px solid var(--c-line); border-radius:18px; background:var(--c-chip); text-align:left; animation:lg17-up .9s cubic-bezier(.16,1,.3,1) 1.7s both; }
 .lg18-picker-heading { display:flex; align-items:center; justify-content:space-between; gap:.75rem; margin-bottom:.5rem; font-size:.8rem; font-weight:600; color:var(--c-fg); }
 .lg18-picker-heading input { width:2.25rem; height:2.1rem; padding:2px; border:1px solid var(--c-line2); border-radius:9px; background:transparent; cursor:pointer; }
-.lg18-swatches { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:.55rem; }
-.lg18-swatches button { width:100%; aspect-ratio:1; border:2px solid rgba(255,255,255,.35); border-radius:50%; background:var(--swatch); cursor:pointer; transition:transform .2s ease,box-shadow .2s ease; }
-.lg18-swatches button:hover { transform:scale(1.12); }
-.lg18-swatches button[aria-pressed="true"] { box-shadow:0 0 0 2px var(--c-bg),0 0 0 4px var(--c-brand); transform:scale(1.08); }
+.lg18-swatches { display:grid; grid-template-columns:repeat(auto-fit,minmax(44px,1fr)); gap:6px; max-width:334px; margin:.35rem auto .15rem; justify-items:center; }
+.lg18-swatches button {
+    position:relative; display:grid; place-items:center; width:44px; height:44px;
+    border:1px solid transparent; border-radius:50%; background:transparent;
+    cursor:pointer; transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease;
+}
+.lg18-swatches button::before {
+    content:""; position:absolute; inset:4px; border-radius:50%; pointer-events:none;
+    background:radial-gradient(ellipse at 32% 20%,rgba(255,255,255,.7) 0%,rgba(255,255,255,.12) 26%,transparent 53%),
+      linear-gradient(155deg,color-mix(in srgb,var(--swatch) 82%,white),var(--swatch) 56%,color-mix(in srgb,var(--swatch) 78%,#161b29));
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.38),inset 0 -3px 6px rgba(0,0,0,.15),0 3px 7px rgba(0,0,0,.24);
+}
+.lg18-swatches button:hover { transform:translateY(-2px); }
+.lg18-swatches button[aria-pressed="true"] { border-color:var(--swatch); box-shadow:0 0 0 1px var(--swatch); }
+.lg18-swatches button[aria-pressed="true"]::after {
+    content:""; width:12px; height:7px; margin-top:-2px; z-index:1;
+    border-left:2px solid #121722; border-bottom:2px solid #121722; transform:rotate(-45deg);
+    pointer-events:none; filter:drop-shadow(0 1px 1px rgba(255,255,255,.35));
+}
+.lg18-swatches button:focus-visible { outline:2px solid var(--c-fg); outline-offset:2px; }
+html.simple-mode .lg18-swatches button::before { background:var(--swatch); box-shadow:none; }
+@media (prefers-reduced-motion:reduce) { .lg18-swatches button { transition:none; } .lg18-swatches button:hover { transform:none; } }
 #lg18-color-status { margin:.6rem 0 0; min-height:1em; font-size:.68rem; color:var(--c-mfg); }
 .lg18-color-burst { position:fixed; z-index:210; inset:0; pointer-events:none; mix-blend-mode:screen; }
 .lg17-later { margin-top:.25rem; padding:.45rem 1rem; border-radius:999px; font-size:.8rem; font-weight:500; color:var(--c-mfg); cursor:pointer; transition:color .2s ease,background-color .2s ease; animation:lg17-up .9s ease 2.2s both; }
@@ -3839,4 +3857,50 @@ html.light .ktu-search-field [data-glass-pick] {
 html.light.simple-mode #ktu-search-overlay { backdrop-filter:none; -webkit-backdrop-filter:none; }
 html.light .ktu-search-field > [data-glass-host]:not([data-glass-ready]) {
     border:1px solid rgba(31,41,55,.13); box-shadow:0 18px 48px -18px rgba(31,41,55,.25);
+}
+
+
+/* University resources: external links in both footer layouts. */
+.footer-ktu-links { display:flex; flex-wrap:wrap; gap:.35rem .85rem; margin-top:.5rem; }
+.footer-ktu-link { font-size:.8rem; color:var(--accent); text-decoration:none; transition:color .15s ease; }
+.lg-foot-grid nav .footer-ktu-link { font-size:.875rem; color:var(--lg-mfg); text-align:left; }
+.footer-ktu-link span { display:inline-block; margin-left:.15rem; color:var(--accent); }
+.footer-ktu-link:hover, .lg-foot-grid nav .footer-ktu-link:hover { color:var(--accent); text-decoration:underline; text-underline-offset:.2em; }
+.footer-ktu-link:focus-visible { outline:2px solid var(--accent); outline-offset:3px; border-radius:3px; }
+
+/* The Google LED stays on top of the new glass, with its original colors,
+   timing and loader. The decorative canvas must not inherit the label layer. */
+html[data-pack="liquid"] .google-led-button[data-ktu-glass] > canvas[aria-hidden] {
+    position:absolute !important; z-index:-1 !important; pointer-events:none !important;
+}
+html[data-pack="liquid"] .google-led-button[data-ktu-glass]::before {
+    z-index:0; pointer-events:none;
+}
+html[data-pack="liquid"] .google-led-button[data-ktu-glass] > :not(canvas) { z-index:1; }
+
+/* The guided tour card is fixed by the existing positionTourTarget routine;
+   its glass layer must never alter the spotlight's coordinates or hit area. */
+html[data-pack="liquid"] #tour-tip[data-ktu-glass] { position:fixed; }
+html[data-pack="liquid"] #tour-tip[data-ktu-glass] #tour-skip-btn {
+    padding:6px 11px; border-radius:999px;
+}
+html[data-pack="liquid"] :is(#tour-tip,.onboarding-card,.onboarding-version-card)[data-ktu-glass]:not([data-glass-ready]) {
+    -webkit-backdrop-filter:blur(var(--lg-appearance-header-blur,24px)) saturate(150%) !important;
+    backdrop-filter:blur(var(--lg-appearance-header-blur,24px)) saturate(150%) !important;
+}
+html[data-pack="liquid"] [data-ktu-glass="card"][data-glass-ready] {
+    background:transparent !important; border-color:transparent !important;
+    -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+}
+html[data-pack="liquid"] #onboarding-modal .ready-mark[data-ktu-glass][data-glass-ready] {
+    background:transparent!important;
+}
+html[data-pack="liquid"]:not(.simple-mode)[data-lg-custom-transparency] [data-ktu-glass="card"]:not([data-glass-ready]) {
+    background:color-mix(in srgb,var(--lg-pop) var(--lg-appearance-strong-cover,92%),transparent) !important;
+}
+html[data-pack="liquid"]:not(.simple-mode)[data-lg-custom-transparency] [data-ktu-glass="card-inner"]:not([data-glass-ready]) {
+    background:color-mix(in srgb,var(--lg-surface) var(--lg-appearance-selected-cover,65%),transparent) !important;
+}
+@media (max-width:350px) {
+    .lg18-swatches { grid-template-columns:repeat(3,44px); justify-content:center; gap:8px 18px; }
 }

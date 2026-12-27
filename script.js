@@ -7505,7 +7505,7 @@ if (durum == "Aktif")
                 document.getElementById("tour-title").textContent = step.title;
                 document.getElementById("tour-description").textContent = step.description;
                 document.getElementById("tour-prev-btn").classList.toggle("invisible", onboardingTourIndex === 0);
-                document.getElementById("tour-next-btn").innerHTML = onboardingTourIndex === onboardingTourSteps.length - 1 ? 'Tamamla <span class="ml-1">→</span>' : 'Sonraki <span class="ml-1">→</span>';
+                document.getElementById("tour-next-label").textContent = onboardingTourIndex === onboardingTourSteps.length - 1 ? "Tamamla" : "Sonraki";
                 tourTip.classList.remove("tour-tip-enter");
                 void tourTip.offsetWidth;
                 tourTip.classList.add("tour-tip-enter");

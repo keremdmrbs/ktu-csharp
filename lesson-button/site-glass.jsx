@@ -7,8 +7,10 @@ import { liquidTint, liquidBlur, normalizeLiquidBlur, normalizeLiquidTransparenc
 import { GlassLayer } from './.lg-src/src/components/liquid-glass/glass-layer'
 
 const SELECTOR = [
-    '#notes-fab', '#final-prep-fab', '#week-tabs button', '#lesson-week-tabs button',
-    '#home-open-exams-btn', '#guide-info-icon', '#practice-tabs button',
+    '#key-card button', '#link-license-google-btn',
+    '#tour-tip', '#tour-tip button', '#onboarding-modal .onboarding-card',
+    '#onboarding-modal .onboarding-version-card', '#onboarding-modal .ready-mark', '#onboarding-modal button', '#notes-fab', '#final-prep-fab', '#week-tabs button', '#lesson-week-tabs button',
+    '#home-open-exams-btn', '#back-to-home-btn', '#prep-back-home', '#guide-info-icon', '#practice-tabs button',
     '#practice-check-btn', '#practice-solution-btn',
     '#save-name-btn', '#reset-progress-btn', '#confirm-reset-yes', '#confirm-reset-no',
     '#settings-drawer [data-lg18-open]', '#github-repo-link',
@@ -51,6 +53,9 @@ function appearance() {
 }
 
 function modeOf(host) {
+    if (host.matches('#tour-tip, .onboarding-card')) return 'card'
+    if (host.matches('.onboarding-version-card')) return 'card-inner'
+    if (host.matches('.ready-mark')) return 'ready'
     if (host.id === 'github-repo-link') return 'github'
     if (host.matches('[data-lg18-open]')) return 'news'
     if (host.id === 'confirm-reset-yes') return 'danger'
@@ -91,25 +96,25 @@ function sync() {
     const strong = dark ? '#f2f3f5' : '#141820'
     // Düğmenin var olan zemin/yazı kontrastına uygun cam rengi.
     const optics = mode => ({
-        tintColor: mode === 'github' ? '#080b14' : mode === 'news' ? accentTint(accent) : mode === 'primary' ? strong : mode === 'danger' ? '#db335e' : neutral,
-        refraction: mode === 'github' ? .45 : 1,
-        reflection: mode === 'github' ? .75 : 1.15,
+        tintColor: mode === 'card' ? (dark ? '#0e121b' : '#f8f9fc') : mode === 'card-inner' ? neutral : mode === 'ready' ? (dark ? accentTint(accent) : '#f5f8ff') : mode === 'github' ? '#080b14' : mode === 'news' ? accentTint(accent) : mode === 'primary' ? strong : mode === 'danger' ? '#db335e' : neutral,
+        refraction: ['card', 'card-inner'].includes(mode) ? .55 : mode === 'github' ? .45 : 1,
+        reflection: ['card', 'card-inner'].includes(mode) ? .65 : mode === 'github' ? .75 : 1.15,
         rim: mode === 'github' ? .7 : 1.1, mirror: mode === 'github' ? .4 : .9,
-        borderColor: mode === 'news' ? accent : mode === 'warning' ? '#e85c77' : mode === 'selected' ? (dark ? '#e1e9ff' : '#65718b') : (dark ? '#fff' : '#242936'),
-        borderAlpha: mode === 'news' ? .52 : mode === 'selected' ? .43 : mode === 'warning' ? .38 : mode === 'github' ? .09 : .14,
-        shadow: mode === 'github' ? .28 : .55,
+        borderColor: ['news', 'ready'].includes(mode) ? accent : mode === 'warning' ? '#e85c77' : mode === 'selected' ? (dark ? '#e1e9ff' : '#65718b') : (dark ? '#fff' : '#242936'),
+        borderAlpha: mode === 'ready' ? .55 : mode === 'card' ? .32 : mode === 'news' ? .52 : mode === 'selected' ? .43 : mode === 'warning' ? .38 : mode === 'github' ? .09 : .14,
+        shadow: mode === 'card' ? .85 : mode === 'github' ? .28 : .55,
     })
     flushSync(() => root.render(hosts.map(host => {
         const mode = modeOf(host)
-        const baseTint = mode === 'github' ? .78 : mode === 'news' ? (dark ? .82 : .92) : mode === 'primary' || mode === 'danger' ? .92 : mode === 'selected' ? (dark ? .54 : .76) : (dark ? .28 : .6)
-        const minTint = ['primary', 'danger'].includes(mode) ? .78 : ['github', 'news'].includes(mode) ? .62 : mode === 'selected' || !dark ? .30 : .12
+        const baseTint = mode === 'card' ? (dark ? .88 : .94) : mode === 'card-inner' ? .72 : mode === 'ready' ? .76 : mode === 'github' ? .78 : mode === 'news' ? (dark ? .82 : .92) : mode === 'primary' || mode === 'danger' ? .92 : mode === 'selected' ? (dark ? .54 : .76) : (dark ? .28 : .6)
+        const minTint = mode === 'card' ? .76 : mode === 'card-inner' ? .55 : mode === 'ready' ? .5 : ['primary', 'danger'].includes(mode) ? .78 : ['github', 'news'].includes(mode) ? .62 : mode === 'selected' || !dark ? .30 : .12
         return createPortal(
             <GlassLayer
                 material="clear" surface="liquid"
                 tint={liquidTint(baseTint, transparency, minTint)}
-                blur={liquidBlur(2, blur, mobile)} optics={optics(mode)}
+                blur={liquidBlur(mode === 'card' ? 8 : mode === 'card-inner' ? 4 : 2, blur, mobile)} optics={optics(mode)}
                 except="#final-prep-fab, #notes-fab"
-                swell={!motion.matches && !host.disabled && !['guide-info-icon', 'github-repo-link'].includes(host.id)}
+                swell={!['card', 'card-inner', 'ready'].includes(mode) && !motion.matches && !host.disabled && !['guide-info-icon', 'github-repo-link'].includes(host.id)}
                 pull={false}
             />,
             host, String(keys.get(host)),
