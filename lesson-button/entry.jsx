@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 
+import './site-glass.jsx'
+
 import { GlassActionButton } from './.lg-src/src/components/liquid-glass/glass-action-button'
 
 // Dalganın arkasından önüne: koyu, canlı, açık, soluk (dokümandaki "Pay now" demosunun yeşili).
