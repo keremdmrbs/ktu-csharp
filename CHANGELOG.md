@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.16.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.15.0...v1.16.0) (2026-12-27)
+
+
+### Features
+
+* **ui:** add custom accent picker and polish scoped LiquidGlass controls ([11c6407](https://github.com/keremdmrbs/ktu-csharp/commit/11c6407393e689c02a746735831e6381038f969f))
+
 ## [1.15.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.14.1...v1.15.0) (2026-12-27)
 
 
