@@ -47,6 +47,13 @@ This started as a single static `index.html`, with all content and license check
 └── package.json
 ```
 
+## Development workflow
+
+- Start from the `development` branch and push changes there, not directly to `main`.
+- Review the latest Vercel preview deployment and check the GitHub Actions **Node.js tests** result.
+- Open or update a pull request from `development` to `main`. The repository owner must approve the release by merging it; do not merge automatically.
+- After merging, synchronize `development` with the latest `main` before starting the next change.
+
 ## Running locally
 
 ```bash
