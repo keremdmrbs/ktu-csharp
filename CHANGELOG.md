@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.8.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.7.0...v1.8.0) (2026-12-27)
+
+
+### Features
+
+* add loading spinner for cloud course content and Google auth buttons ([cc2e9d7](https://github.com/keremdmrbs/ktu-csharp/commit/cc2e9d79fb7d09e5cfc0c7ac43f3c6e7c874252d))
+
+
+### Bug Fixes
+
+* remove hardcoded built-in notifications so only admin notifications appear ([057e210](https://github.com/keremdmrbs/ktu-csharp/commit/057e2104bfde555bad73eb05a3352653a794dc1f))
+
 ## [1.7.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.6.2...v1.7.0) (2026-12-27)
 
 
