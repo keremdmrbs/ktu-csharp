@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.6.2...v1.7.0) (2026-12-27)
+
+
+### Features
+
+* add Google LED border and button styling to account link prompt ([d52771d](https://github.com/keremdmrbs/ktu-csharp/commit/d52771df76ed843f3b740ce69d4121a8cfde11d7))
+
 ## [1.6.2](https://github.com/keremdmrbs/ktu-csharp/compare/v1.6.1...v1.6.2) (2026-12-26)
 
 
