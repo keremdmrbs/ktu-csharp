@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.14.1...v1.15.0) (2026-12-27)
+
+
+### Features
+
+* **ui:** extend LiquidGlass to login and welcome screens ([cb5e041](https://github.com/keremdmrbs/ktu-csharp/commit/cb5e0410ce17bfbc841f1708a71711def5cc99d6))
+
 ## [1.14.1](https://github.com/keremdmrbs/ktu-csharp/compare/v1.14.0...v1.14.1) (2026-12-27)
 
 
