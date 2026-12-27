@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.12.2...v1.13.0) (2026-12-27)
+
+
+### Features
+
+* **ui:** add accent-tinted LiquidGlass theme sweep ([5e53ad5](https://github.com/keremdmrbs/ktu-csharp/commit/5e53ad5dec8f7ee01b765e2d6703f85e19bc86c8))
+
 ## [1.12.2](https://github.com/keremdmrbs/ktu-csharp/compare/v1.12.1...v1.12.2) (2026-12-27)
 
 
