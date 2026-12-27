@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.1](https://github.com/keremdmrbs/ktu-csharp/compare/v1.17.0...v1.17.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **ui:** animate color picker and license buttons and eliminate phantom scrollbars ([bc374d6](https://github.com/keremdmrbs/ktu-csharp/commit/bc374d633b26c2c5987495ff2df55e19ce01384d))
+
 ## [1.17.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.16.0...v1.17.0) (2026-12-27)
 
 
