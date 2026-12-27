@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.12.2](https://github.com/keremdmrbs/ktu-csharp/compare/v1.12.1...v1.12.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* **ui:** match exam prep floating glass button to notes capsule ([306c34b](https://github.com/keremdmrbs/ktu-csharp/commit/306c34b7b1e3135142d6762abf9188bef683ec54))
+
 ## [1.12.1](https://github.com/keremdmrbs/ktu-csharp/compare/v1.12.0...v1.12.1) (2026-12-27)
 
 
