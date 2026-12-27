@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.16.0...v1.17.0) (2026-12-27)
+
+
+### Features
+
+* **ui:** add glass color silhouettes, sliders and license button motion ([04cf988](https://github.com/keremdmrbs/ktu-csharp/commit/04cf988d4b13faf72e1a8ae8561e5da5e1e6d59f))
+
 ## [1.16.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.15.0...v1.16.0) (2026-12-27)
 
 
