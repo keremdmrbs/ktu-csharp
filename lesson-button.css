@@ -1,0 +1,605 @@
+/*! tailwindcss v4.3.3 | MIT License | https://tailwindcss.com */
+.ktu-lesson-action, .ktu-lesson-action {
+    --color-neutral-900: oklch(20.5% 0 none);
+    --color-black: #000;
+    --color-white: #fff;
+    --spacing: 0.25rem;
+    --text-sm: 0.875rem;
+    --text-sm--line-height: calc(1.25 / 0.875);
+    --font-weight-semibold: 600;
+    --radius-lg: 0.5rem;
+    --radius-2xl: 1rem;
+    --ease-out: cubic-bezier(0, 0, 0.2, 1);
+    --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+    --blur-md: 12px;
+    --default-transition-duration: 150ms;
+    --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+.ktu-lesson-action .pointer-events-none {
+    pointer-events: none;
+  }
+.ktu-lesson-action .invisible {
+    visibility: hidden;
+  }
+.ktu-lesson-action .visible {
+    visibility: visible;
+  }
+.ktu-lesson-action .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border-width: 0;
+  }
+.ktu-lesson-action .absolute {
+    position: absolute;
+  }
+.ktu-lesson-action .relative {
+    position: relative;
+  }
+.ktu-lesson-action .sticky {
+    position: sticky;
+  }
+.ktu-lesson-action .inset-y-2 {
+    inset-block: calc(var(--spacing) * 2);
+  }
+.ktu-lesson-action .top-0 {
+    top: 0px;
+  }
+.ktu-lesson-action .right-0 {
+    right: 0px;
+  }
+.ktu-lesson-action .col-start-1 {
+    grid-column-start: 1;
+  }
+.ktu-lesson-action .row-start-1 {
+    grid-row-start: 1;
+  }
+.ktu-lesson-action .-m-4 {
+    margin: calc(var(--spacing) * -4);
+  }
+.ktu-lesson-action .box-content {
+    box-sizing: content-box;
+  }
+.ktu-lesson-action .block {
+    display: block;
+  }
+.ktu-lesson-action .flex {
+    display: flex;
+  }
+.ktu-lesson-action .grid {
+    display: grid;
+  }
+.ktu-lesson-action .hidden {
+    display: none;
+  }
+.ktu-lesson-action .inline-flex {
+    display: inline-flex;
+  }
+.ktu-lesson-action .size-8 {
+    width: calc(var(--spacing) * 8);
+    height: calc(var(--spacing) * 8);
+  }
+.ktu-lesson-action .size-10 {
+    width: calc(var(--spacing) * 10);
+    height: calc(var(--spacing) * 10);
+  }
+.ktu-lesson-action .size-12 {
+    width: calc(var(--spacing) * 12);
+    height: calc(var(--spacing) * 12);
+  }
+.ktu-lesson-action .h-8 {
+    height: calc(var(--spacing) * 8);
+  }
+.ktu-lesson-action .h-10 {
+    height: calc(var(--spacing) * 10);
+  }
+.ktu-lesson-action .h-12 {
+    height: calc(var(--spacing) * 12);
+  }
+.ktu-lesson-action .w-0 {
+    width: 0px;
+  }
+.ktu-lesson-action .w-max {
+    width: max-content;
+  }
+.ktu-lesson-action .w-px {
+    width: 1px;
+  }
+.ktu-lesson-action .shrink-0 {
+    flex-shrink: 0;
+  }
+.ktu-lesson-action .grow {
+    flex-grow: 1;
+  }
+.ktu-lesson-action .cursor-pointer {
+    cursor: pointer;
+  }
+.ktu-lesson-action .items-center {
+    align-items: center;
+  }
+.ktu-lesson-action .justify-center {
+    justify-content: center;
+  }
+.ktu-lesson-action .justify-self-start {
+    justify-self: flex-start;
+  }
+.ktu-lesson-action .overflow-hidden {
+    overflow: hidden;
+  }
+.ktu-lesson-action .rounded {
+    border-radius: 0.25rem;
+  }
+.ktu-lesson-action .rounded-full {
+    border-radius: calc(infinity * 1px);
+  }
+.ktu-lesson-action .rounded-lg {
+    border-radius: var(--radius-lg);
+  }
+.ktu-lesson-action .rounded-t-2xl {
+    border-top-left-radius: var(--radius-2xl);
+    border-top-right-radius: var(--radius-2xl);
+  }
+.ktu-lesson-action .border {
+    border-style: var(--tw-border-style);
+    border-width: 1px;
+  }
+.ktu-lesson-action .border-black\/10 {
+    border-color: color-mix(in srgb, #000 10%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab, var(--color-black) 10%, transparent);
+    }
+  }
+.ktu-lesson-action .bg-current {
+    background-color: currentcolor;
+  }
+.ktu-lesson-action .bg-neutral-900 {
+    background-color: var(--color-neutral-900);
+  }
+.ktu-lesson-action .bg-white\/60 {
+    background-color: color-mix(in srgb, #fff 60%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-white) 60%, transparent);
+    }
+  }
+.ktu-lesson-action .p-4 {
+    padding: calc(var(--spacing) * 4);
+  }
+.ktu-lesson-action .px-6 {
+    padding-inline: calc(var(--spacing) * 6);
+  }
+.ktu-lesson-action .ps-\[var\(--glass-gap\,0\.5em\)\] {
+    padding-inline-start: var(--glass-gap,0.5em);
+  }
+.ktu-lesson-action .pl-4 {
+    padding-left: calc(var(--spacing) * 4);
+  }
+.ktu-lesson-action .pl-5 {
+    padding-left: calc(var(--spacing) * 5);
+  }
+.ktu-lesson-action .pl-6 {
+    padding-left: calc(var(--spacing) * 6);
+  }
+.ktu-lesson-action .text-sm {
+    font-size: var(--text-sm);
+    line-height: var(--tw-leading, var(--text-sm--line-height));
+  }
+.ktu-lesson-action .text-\[13px\] {
+    font-size: 13px;
+  }
+.ktu-lesson-action .text-\[15px\] {
+    font-size: 15px;
+  }
+.ktu-lesson-action .font-semibold {
+    --tw-font-weight: var(--font-weight-semibold);
+    font-weight: var(--font-weight-semibold);
+  }
+.ktu-lesson-action .whitespace-nowrap {
+    white-space: nowrap;
+  }
+.ktu-lesson-action .text-neutral-900 {
+    color: var(--color-neutral-900);
+  }
+.ktu-lesson-action .text-white {
+    color: var(--color-white);
+  }
+.ktu-lesson-action .opacity-20 {
+    opacity: 20%;
+  }
+.ktu-lesson-action .shadow {
+    --tw-shadow: 0 1px 3px 0 var(--tw-shadow-color, rgb(0 0 0 / 0.1)), 0 1px 2px -1px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+.ktu-lesson-action .shadow-sm {
+    --tw-shadow: 0 1px 3px 0 var(--tw-shadow-color, rgb(0 0 0 / 0.1)), 0 1px 2px -1px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+.ktu-lesson-action .ring {
+    --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+.ktu-lesson-action .outline {
+    outline-style: var(--tw-outline-style);
+    outline-width: 1px;
+  }
+.ktu-lesson-action .blur {
+    --tw-blur: blur(8px);
+    filter: var(--tw-blur,) var(--tw-brightness,) var(--tw-contrast,) var(--tw-grayscale,) var(--tw-hue-rotate,) var(--tw-invert,) var(--tw-saturate,) var(--tw-sepia,) var(--tw-drop-shadow,);
+  }
+.ktu-lesson-action .backdrop-blur-md {
+    --tw-backdrop-blur: blur(var(--blur-md));
+    -webkit-backdrop-filter: var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,);
+    backdrop-filter: var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,);
+  }
+.ktu-lesson-action .transition {
+    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to, opacity, box-shadow, transform, translate, scale, rotate, filter, -webkit-backdrop-filter, backdrop-filter, display, content-visibility, overlay, pointer-events;
+    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+    transition-duration: var(--tw-duration, var(--default-transition-duration));
+  }
+.ktu-lesson-action .transition-\[translate\] {
+    transition-property: translate;
+    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+    transition-duration: var(--tw-duration, var(--default-transition-duration));
+  }
+.ktu-lesson-action .transition-\[width\,opacity\] {
+    transition-property: width,opacity;
+    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+    transition-duration: var(--tw-duration, var(--default-transition-duration));
+  }
+.ktu-lesson-action .transition-\[width\] {
+    transition-property: width;
+    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+    transition-duration: var(--tw-duration, var(--default-transition-duration));
+  }
+.ktu-lesson-action .transition-colors {
+    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;
+    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+    transition-duration: var(--tw-duration, var(--default-transition-duration));
+  }
+.ktu-lesson-action .transition-opacity {
+    transition-property: opacity;
+    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+    transition-duration: var(--tw-duration, var(--default-transition-duration));
+  }
+.ktu-lesson-action .duration-300 {
+    --tw-duration: 300ms;
+    transition-duration: 300ms;
+  }
+.ktu-lesson-action .duration-\[320ms\] {
+    --tw-duration: 320ms;
+    transition-duration: 320ms;
+  }
+.ktu-lesson-action .ease-\[cubic-bezier\(\.2\,\.8\,\.2\,1\)\] {
+    --tw-ease: cubic-bezier(.2,.8,.2,1);
+    transition-timing-function: cubic-bezier(.2,.8,.2,1);
+  }
+.ktu-lesson-action .ease-\[cubic-bezier\(0\.4\,0\,0\.6\,1\)\] {
+    --tw-ease: cubic-bezier(0.4,0,0.6,1);
+    transition-timing-function: cubic-bezier(0.4,0,0.6,1);
+  }
+.ktu-lesson-action .ease-in-out {
+    --tw-ease: var(--ease-in-out);
+    transition-timing-function: var(--ease-in-out);
+  }
+.ktu-lesson-action .ease-out {
+    --tw-ease: var(--ease-out);
+    transition-timing-function: var(--ease-out);
+  }
+.ktu-lesson-action .outline-none {
+    --tw-outline-style: none;
+    outline-style: none;
+  }
+.ktu-lesson-action .select-none {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+.ktu-lesson-action .\[interpolate-size\:numeric-only\] {
+    interpolate-size: numeric-only;
+  }
+.ktu-lesson-action .focus-visible\:ring-2:focus-visible {
+    --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+.ktu-lesson-action .focus-visible\:ring-\[\#3291FF\]:focus-visible {
+    --tw-ring-color: #3291FF;
+  }
+.ktu-lesson-action .focus-visible\:ring-offset-2:focus-visible {
+    --tw-ring-offset-width: 2px;
+    --tw-ring-offset-shadow: var(--tw-ring-inset,) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);
+  }
+.ktu-lesson-action .disabled\:cursor-not-allowed:disabled {
+    cursor: not-allowed;
+  }
+.ktu-lesson-action .disabled\:opacity-40:disabled {
+    opacity: 40%;
+  }
+.ktu-lesson-action .aria-disabled\:cursor-default[aria-disabled="true"] {
+    cursor: default;
+  }
+.ktu-lesson-action .data-disabled\:cursor-not-allowed[data-disabled] {
+    cursor: not-allowed;
+  }
+.ktu-lesson-action .data-disabled\:opacity-40[data-disabled] {
+    opacity: 40%;
+  }
+.ktu-lesson-action .data-\[glass-tone\=dark\]\:text-white[data-glass-tone="dark"] {
+    color: var(--color-white);
+  }
+.ktu-lesson-action .data-\[glass-tone\=light\]\:text-neutral-900[data-glass-tone="light"] {
+    color: var(--color-neutral-900);
+  }
+@media (prefers-reduced-motion: reduce) {
+    .ktu-lesson-action .motion-reduce\:transition-none {
+      transition-property: none;
+    }
+  }
+@media (prefers-color-scheme: dark) {
+    .ktu-lesson-action .dark\:border-white\/15 {
+      border-color: color-mix(in srgb, #fff 15%, transparent);
+    }
+    @supports (color: color-mix(in lab, red, red)) {
+      .ktu-lesson-action .dark\:border-white\/15 {
+        border-color: color-mix(in oklab, var(--color-white) 15%, transparent);
+      }
+    }
+    .ktu-lesson-action .dark\:bg-white\/10 {
+      background-color: color-mix(in srgb, #fff 10%, transparent);
+    }
+    @supports (color: color-mix(in lab, red, red)) {
+      .ktu-lesson-action .dark\:bg-white\/10 {
+        background-color: color-mix(in oklab, var(--color-white) 10%, transparent);
+      }
+    }
+    .ktu-lesson-action .dark\:text-white {
+      color: var(--color-white);
+    }
+  }
+.ktu-lesson-action .\[\&_svg\]\:size-3\.5 svg {
+    width: calc(var(--spacing) * 3.5);
+    height: calc(var(--spacing) * 3.5);
+  }
+.ktu-lesson-action .\[\&_svg\]\:size-4 svg {
+    width: calc(var(--spacing) * 4);
+    height: calc(var(--spacing) * 4);
+  }
+.ktu-lesson-action .\[\&_svg\]\:size-\[18px\] svg {
+    width: 18px;
+    height: 18px;
+  }
+.ktu-lesson-action .\[\&_svg\]\:shrink-0 svg {
+    flex-shrink: 0;
+  }
+@property --tw-border-style {
+  syntax: "*";
+  inherits: false;
+  initial-value: solid;
+}
+@property --tw-font-weight {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-shadow {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0 0 #0000;
+}
+@property --tw-shadow-color {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-shadow-alpha {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 100%;
+}
+@property --tw-inset-shadow {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0 0 #0000;
+}
+@property --tw-inset-shadow-color {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-inset-shadow-alpha {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 100%;
+}
+@property --tw-ring-color {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-ring-shadow {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0 0 #0000;
+}
+@property --tw-inset-ring-color {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-inset-ring-shadow {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0 0 #0000;
+}
+@property --tw-ring-inset {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-ring-offset-width {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --tw-ring-offset-color {
+  syntax: "*";
+  inherits: false;
+  initial-value: #fff;
+}
+@property --tw-ring-offset-shadow {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0 0 #0000;
+}
+@property --tw-outline-style {
+  syntax: "*";
+  inherits: false;
+  initial-value: solid;
+}
+@property --tw-blur {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-brightness {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-contrast {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-grayscale {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-hue-rotate {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-invert {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-opacity {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-saturate {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-sepia {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-drop-shadow {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-drop-shadow-color {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-drop-shadow-alpha {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 100%;
+}
+@property --tw-drop-shadow-size {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-backdrop-blur {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-backdrop-brightness {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-backdrop-contrast {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-backdrop-grayscale {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-backdrop-hue-rotate {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-backdrop-invert {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-backdrop-opacity {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-backdrop-saturate {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-backdrop-sepia {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-duration {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-ease {
+  syntax: "*";
+  inherits: false;
+}
+@supports ((-webkit-hyphens: none) and (not (margin-trim: inline))) or ((-moz-orient: inline) and (not (color:rgb(from red r g b)))) {
+    *, ::before, ::after, ::backdrop {
+      --tw-border-style: solid;
+      --tw-font-weight: initial;
+      --tw-shadow: 0 0 #0000;
+      --tw-shadow-color: initial;
+      --tw-shadow-alpha: 100%;
+      --tw-inset-shadow: 0 0 #0000;
+      --tw-inset-shadow-color: initial;
+      --tw-inset-shadow-alpha: 100%;
+      --tw-ring-color: initial;
+      --tw-ring-shadow: 0 0 #0000;
+      --tw-inset-ring-color: initial;
+      --tw-inset-ring-shadow: 0 0 #0000;
+      --tw-ring-inset: initial;
+      --tw-ring-offset-width: 0px;
+      --tw-ring-offset-color: #fff;
+      --tw-ring-offset-shadow: 0 0 #0000;
+      --tw-outline-style: solid;
+      --tw-blur: initial;
+      --tw-brightness: initial;
+      --tw-contrast: initial;
+      --tw-grayscale: initial;
+      --tw-hue-rotate: initial;
+      --tw-invert: initial;
+      --tw-opacity: initial;
+      --tw-saturate: initial;
+      --tw-sepia: initial;
+      --tw-drop-shadow: initial;
+      --tw-drop-shadow-color: initial;
+      --tw-drop-shadow-alpha: 100%;
+      --tw-drop-shadow-size: initial;
+      --tw-backdrop-blur: initial;
+      --tw-backdrop-brightness: initial;
+      --tw-backdrop-contrast: initial;
+      --tw-backdrop-grayscale: initial;
+      --tw-backdrop-hue-rotate: initial;
+      --tw-backdrop-invert: initial;
+      --tw-backdrop-opacity: initial;
+      --tw-backdrop-saturate: initial;
+      --tw-backdrop-sepia: initial;
+      --tw-duration: initial;
+      --tw-ease: initial;
+    }
+  }
+
+/* Ders tamamlama butonu: siteye özel yerleşim ve renkler */
+.ktu-lesson-action { display:flex; flex-wrap:wrap-reverse; align-items:center; justify-content:flex-end; gap:.9rem; min-height:3rem; }
+.ktu-lesson-action .ktu-lesson-btn { background-color:#171717; color:#fff; }
+html.dark .ktu-lesson-action .ktu-lesson-btn { background-color:#fff; color:#171717; }
+.ktu-lesson-action .ktu-lesson-btn[data-state="success"],
+html.dark .ktu-lesson-action .ktu-lesson-btn[data-state="success"] { background-color:#30d158; color:#0a0a0a; }
+.ktu-lesson-undo { font-size:.8rem; text-decoration:underline; text-underline-offset:4px; opacity:.65; cursor:pointer; }
+.ktu-lesson-undo:hover { opacity:1; }

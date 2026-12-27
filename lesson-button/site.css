@@ -1,0 +1,8 @@
+/* Ders tamamlama butonu: siteye özel yerleşim ve renkler */
+.ktu-lesson-action { display:flex; flex-wrap:wrap-reverse; align-items:center; justify-content:flex-end; gap:.9rem; min-height:3rem; }
+.ktu-lesson-action .ktu-lesson-btn { background-color:#171717; color:#fff; }
+html.dark .ktu-lesson-action .ktu-lesson-btn { background-color:#fff; color:#171717; }
+.ktu-lesson-action .ktu-lesson-btn[data-state="success"],
+html.dark .ktu-lesson-action .ktu-lesson-btn[data-state="success"] { background-color:#30d158; color:#0a0a0a; }
+.ktu-lesson-undo { font-size:.8rem; text-decoration:underline; text-underline-offset:4px; opacity:.65; cursor:pointer; }
+.ktu-lesson-undo:hover { opacity:1; }

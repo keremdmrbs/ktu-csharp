@@ -3385,6 +3385,33 @@ if (durum == "Aktif")
                 </button>`).join("");
         }
 
+        // Kartı yeniden kurmadan günceller: buton ve animasyonu yerinde kalır.
+        function setLessonDone(card, lesson, done) {
+            const idx = state.completedLessons.indexOf(lesson.id);
+            if (done === (idx !== -1)) return;
+            if (done) {
+                state.completedLessons.push(lesson.id);
+                showToast(`"${lesson.title}" tamamlandı olarak işaretlendi!`);
+                playInterfaceSound("complete");
+            } else {
+                state.completedLessons.splice(idx, 1);
+                showToast("Konu işareti kaldırıldı.");
+            }
+            setProgressItemChange("lessons", lesson.id, done);
+
+            card.classList.toggle("completed", done);
+            card.querySelector("[data-done-chip]")?.remove();
+            if (done) card.querySelector(".favorite-toggle")?.insertAdjacentHTML("beforebegin",
+                `<span data-done-chip class="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 text-xs font-semibold">Tamamlandı</span>`);
+
+            mobileExpandedLessons.add(lesson.id);
+            saveState();
+            presenceBeat();
+            updateProgressUI();
+            updateResumeHook();
+            updateIosStatusAndIsland();
+        }
+
         function renderLessons() {
             const container = document.getElementById("lessons-container");
             container.innerHTML = "";
@@ -3606,7 +3633,7 @@ if (durum == "Aktif")
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
                             <button type="button" class="mobile-expand-chip t-secondary">${isMobileCollapsed ? "▸ Aç" : "▾ Daralt"}</button>
-                            ${isDone ? `<span class="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 text-xs font-semibold">Tamamlandı</span>` : ""}
+                            ${isDone ? `<span data-done-chip class="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 text-xs font-semibold">Tamamlandı</span>` : ""}
                             <button type="button" class="favorite-toggle ${isFavorite ? "accent-soft" : "bg-white/5 t-muted"}" data-favorite-id="${escapeHtml(lesson.id)}" aria-pressed="${isFavorite}" aria-label="${isFavorite ? "Favorilerden çıkar" : "Favorilere ekle"}" title="${isFavorite ? "Favorilerden çıkar" : "Favorilere ekle"}">
                                 <svg class="w-5 h-5" viewBox="0 0 24 24" fill="${isFavorite ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.75 5.58 6.16.9-4.45 4.34 1.05 6.13L12 17.06l-5.51 2.89 1.05-6.13L3.09 9.48l6.16-.9L12 3z"/></svg>
                             </button>
@@ -3636,18 +3663,7 @@ if (durum == "Aktif")
                     </div>
 
                     ${isExtra ? "" : `
-                    <div class="pt-1 flex flex-col sm:flex-row sm:items-center justify-end gap-3">
-                        <button type="button" class="toggle-complete-btn magnetic-btn px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition cursor-pointer shrink-0 ${
-                            isDone
-                                ? "bg-emerald-500/20 border border-emerald-500/40 text-emerald-300"
-                                : "accent-soft hover:brightness-110"
-                        }">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                            </svg>
-                            <span>${isDone ? "Konu Tamamlandı (Geri Al)" : "Bu Konuyu Anladım"}</span>
-                        </button>
-                    </div>
+                    <div class="pt-1"><div data-lesson-action></div></div>
                     `}
                 `;
 
@@ -3682,25 +3698,8 @@ if (durum == "Aktif")
 
                 if (hasPrograms) bindPrograms(card, lesson);
 
-                const toggleCompleteBtn = card.querySelector(".toggle-complete-btn");
-                if (toggleCompleteBtn) toggleCompleteBtn.addEventListener("click", () => {
-                    const idx = state.completedLessons.indexOf(lesson.id);
-                    if (idx === -1) {
-                        state.completedLessons.push(lesson.id);
-                        setProgressItemChange("lessons", lesson.id, true);
-                        showToast(`"${lesson.title}" tamamlandı olarak işaretlendi!`);
-                        playInterfaceSound("complete");
-                    } else {
-                        state.completedLessons.splice(idx, 1);
-                        setProgressItemChange("lessons", lesson.id, false);
-                        showToast("Konu işareti kaldırıldı.");
-                    }
-                    mobileExpandedLessons.add(lesson.id);
-                    saveState();
-                    presenceBeat();
-                    renderLessons();
-                    updateProgressUI();
-                });
+                const actionSlot = card.querySelector("[data-lesson-action]");
+                if (actionSlot) window.ktuLessonAction.mount(actionSlot, lesson.id, isDone, (done) => setLessonDone(card, lesson, done));
 
                 const triBtn = card.querySelector("#tri-run-btn");
                 if (triBtn) {
