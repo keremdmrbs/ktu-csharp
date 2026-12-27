@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.12.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.11.0...v1.12.0) (2026-12-27)
+
+
+### Features
+
+* **glass-sweep:** enhance button state management and sync functionality ([0647fc1](https://github.com/keremdmrbs/ktu-csharp/commit/0647fc128d6c8357e2e46f72ac7f741648a60136))
+* **lessons:** add Liquid Glass sweep animation and checkmark state to completion button ([d2e241f](https://github.com/keremdmrbs/ktu-csharp/commit/d2e241f686dd7473cda94b4a27b398adce4b0b9e))
+* **lessons:** add Liquid Glass v3 sweep wave and checkmark completion state ([2317b29](https://github.com/keremdmrbs/ktu-csharp/commit/2317b296dbb83673bef0fbd70c9c71756cab248b))
+* **ui:** extend LiquidGlass styling to selected buttons ([1b4e238](https://github.com/keremdmrbs/ktu-csharp/commit/1b4e2386d1ce5757f3eeca60f8b9c3e0ee07cbe8))
+
+
+### Bug Fixes
+
+* **lessons:** match completion button to light and dark theme. ([3979fef](https://github.com/keremdmrbs/ktu-csharp/commit/3979fef1e966ccf2c49ec1175c579c788c07fed5))
+* **lessons:** replace broken sweep imitation with Liquid Glass action button ([98d530a](https://github.com/keremdmrbs/ktu-csharp/commit/98d530ae1a6d0ecc8e7a17afee57460501b1e431))
+* **lessons:** stabilize glass-sweep wave animation without view transition lock ([d9dc1ba](https://github.com/keremdmrbs/ktu-csharp/commit/d9dc1ba8556251914c67db22c2912f404961a9e4))
+* **lessons:** stop sweep MutationObserver loop and fix wake transition timing ([ba74489](https://github.com/keremdmrbs/ktu-csharp/commit/ba744894e692368a7c34cbe43a8078bdc0a231e0))
+
 ## [1.11.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.10.0...v1.11.0) (2026-12-27)
 
 
