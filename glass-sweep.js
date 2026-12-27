@@ -1,4 +1,4 @@
-// Liquid Glass Sweep — ders tamamlama butonu için bağımsız dalga + tik/durum geçişi.
+// Liquid Glass Sweep — ders tamamlama butonu için tam ekran dalga + tik/durum geçişi.
 (function () {
     const SWEEP_COLORS = ["#0d4d1e", "#3fae2a", "#86d44a", "#e4f5dc"];
     const STATE_ATTR = "data-sweep-state";
@@ -9,6 +9,7 @@
 
     let syncing = false;
     let scheduled = false;
+    let activeSweepCleanup = 0;
 
     function prefersReducedMotion() {
         return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -72,29 +73,73 @@
         }
     }
 
-    function launchSweepWave(button, fromSide = "right") {
-        if (prefersReducedMotion()) return;
+    function clearExistingSweep() {
+        document.querySelectorAll(".lg-sweep-page-overlay").forEach((n) => n.remove());
+        window.clearTimeout(activeSweepCleanup);
+    }
+
+    function sweepFromRect(rect, fromSide = "left") {
+        const vw = Math.max(window.innerWidth || 1, 1);
+        const vh = Math.max(window.innerHeight || 1, 1);
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const angleMap = {
+            left: "0deg",
+            right: "180deg",
+            top: "90deg",
+            bottom: "-90deg"
+        };
+        return {
+            x: Math.min(Math.max(cx / vw, 0), 1),
+            y: Math.min(Math.max(cy / vh, 0), 1),
+            angle: angleMap[fromSide] || "0deg"
+        };
+    }
+
+    function runSweepPage(button, onTurn, fromSide = "left") {
+        if (prefersReducedMotion()) {
+            onTurn();
+            return;
+        }
+
+        clearExistingSweep();
         const rect = button.getBoundingClientRect();
-        if (!rect.width && !rect.height) return;
+        const origin = sweepFromRect(rect, fromSide);
 
-        const layer = document.createElement("div");
-        layer.className = "lg-sweep-wave-layer";
-        layer.setAttribute("aria-hidden", "true");
-        layer.style.setProperty("--sweep-c0", SWEEP_COLORS[0]);
-        layer.style.setProperty("--sweep-c1", SWEEP_COLORS[1]);
-        layer.style.setProperty("--sweep-c2", SWEEP_COLORS[2]);
-        layer.style.setProperty("--sweep-c3", SWEEP_COLORS[3]);
-        layer.style.setProperty("--sweep-origin-x", `${Math.round(rect.left + rect.width / 2)}px`);
-        layer.style.setProperty("--sweep-origin-y", `${Math.round(rect.top + rect.height / 2)}px`);
-        layer.dataset.from = fromSide;
+        const overlay = document.createElement("div");
+        overlay.className = "lg-sweep-page-overlay";
+        overlay.setAttribute("aria-hidden", "true");
+        overlay.style.setProperty("--sw-c0", SWEEP_COLORS[0]);
+        overlay.style.setProperty("--sw-c1", SWEEP_COLORS[1]);
+        overlay.style.setProperty("--sw-c2", SWEEP_COLORS[2]);
+        overlay.style.setProperty("--sw-c3", SWEEP_COLORS[3]);
+        overlay.style.setProperty("--sw-ox", `${(origin.x * 100).toFixed(1)}%`);
+        overlay.style.setProperty("--sw-oy", `${(origin.y * 100).toFixed(1)}%`);
+        overlay.style.setProperty("--sw-angle", origin.angle);
 
-        document.body.appendChild(layer);
-        requestAnimationFrame(() => layer.classList.add("is-active"));
+        const wake = document.createElement("div");
+        wake.className = "lg-sweep-wake";
+        overlay.appendChild(wake);
 
-        window.setTimeout(() => {
-            layer.classList.add("is-leaving");
-            window.setTimeout(() => layer.remove(), 420);
-        }, 520);
+        document.documentElement.classList.add("lg-sweep-leaning");
+        document.body.appendChild(overlay);
+
+        requestAnimationFrame(() => {
+            overlay.classList.add("is-gathering");
+            window.setTimeout(() => {
+                overlay.classList.add("is-striking");
+                onTurn();
+                document.documentElement.classList.remove("lg-sweep-leaning");
+                document.documentElement.classList.add("lg-sweep-snapping");
+            }, 190);
+            window.setTimeout(() => {
+                overlay.classList.add("is-releasing");
+                document.documentElement.classList.remove("lg-sweep-snapping");
+            }, 520);
+            activeSweepCleanup = window.setTimeout(() => {
+                overlay.remove();
+            }, 1150);
+        });
     }
 
     function syncAllButtons() {
@@ -135,20 +180,23 @@
         const wasDone = isCompletedState(target, card);
         const nextDone = !wasDone;
 
-        target.classList.add("lg-sweep-complete-btn");
-        target.classList.remove("is-sweeping");
-        void target.offsetWidth;
-        target.classList.add("is-sweeping");
-        ensureLabelStructure(target, nextDone);
+        const applyState = () => {
+            target.classList.add("lg-sweep-complete-btn");
+            target.classList.remove("is-sweeping");
+            void target.offsetWidth;
+            target.classList.add("is-sweeping");
+            ensureLabelStructure(target, nextDone);
+            window.setTimeout(() => {
+                target.classList.remove("is-sweeping");
+                scheduleSync();
+            }, 720);
+        };
 
         if (nextDone) {
-            launchSweepWave(target, "right");
+            runSweepPage(target, applyState, "left");
+        } else {
+            applyState();
         }
-
-        window.setTimeout(() => {
-            target.classList.remove("is-sweeping");
-            scheduleSync();
-        }, 760);
     }, true);
 
     const container = document.getElementById("lessons-container") || document.body;
