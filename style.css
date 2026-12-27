@@ -3502,7 +3502,7 @@ html[data-pack="liquid"] #final-prep-fab[data-ktu-glass][data-glass-ready] {
     backdrop-filter:none !important;
     overflow:visible !important;
 }
-html[data-pack="liquid"] [data-ktu-glass][data-glass-ready]::after { display:none; }
+html[data-pack="liquid"] [data-ktu-glass][data-glass-ready]:not(#github-repo-link)::after { display:none; }
 html[data-pack="liquid"] [data-ktu-glass] > canvas[aria-hidden] { pointer-events:none !important; }
 html[data-pack="liquid"] [data-ktu-glass]:focus-visible {
     outline:2px solid var(--accent) !important; outline-offset:3px;
@@ -3510,8 +3510,8 @@ html[data-pack="liquid"] [data-ktu-glass]:focus-visible {
 html[data-pack="liquid"] [data-ktu-glass]:disabled { opacity:.55; cursor:not-allowed; }
 /* Şerit LED mevcut yuvarlatmayı izler, camın parlak kenarına eşlik eder. */
 html[data-pack="liquid"] #final-prep-fab[data-ktu-glass]::before {
-    inset:-1px; padding:1.25px; z-index:0;
-    filter:drop-shadow(0 0 4px rgba(var(--accent-rgb),.55));
+    inset:0; padding:1.25px; z-index:0;
+    filter:drop-shadow(0 0 3px rgba(var(--accent-rgb),.50));
 }
 html[data-pack="liquid"] #final-prep-fab[data-ktu-glass] > span { position:relative; z-index:1; }
 html[data-pack="liquid"] #final-prep-fab[data-ktu-glass]:hover { box-shadow:none !important; }
@@ -3534,3 +3534,52 @@ html[data-pack="liquid"] #final-prep-fab[data-ktu-glass]:hover { box-shadow:none
     html[data-pack="liquid"] #final-prep-fab[data-ktu-glass]::before { animation:none; filter:none; }
 }
 html.simple-mode #study-page-view button { transition:none !important; transform:none !important; }
+
+/* Sabit aksiyonlar ayrı katmanda: camın geniş canvas'ı komşu içeriklere taşmasın.
+   Hazırlık düğmesinin ışığı ve iki etiketi kendi kapsülünde kalır. */
+html[data-pack="liquid"] #final-prep-fab[data-ktu-glass],
+html[data-pack="liquid"] #final-prep-fab[data-ktu-glass][data-glass-ready] {
+    overflow:hidden !important;
+    isolation:isolate;
+    z-index:34;
+}
+html[data-pack="liquid"] #final-prep-fab[data-ktu-glass]:is(:hover,:focus-visible) {
+    transform:translateY(-2px);
+}
+html[data-pack="liquid"] #final-prep-fab[data-ktu-glass] > .prep-fab-idle,
+html[data-pack="liquid"] #final-prep-fab[data-ktu-glass] > .prep-fab-hover {
+    min-width:0;
+    flex-shrink:1;
+    transition:max-width .32s cubic-bezier(.25,.8,.25,1), opacity .18s ease, transform .28s ease;
+}
+/* GitHub: önceki koyu kimlik, mor/sarı şeritler ve link davranışı korunur.
+   Camın kendisi genişleme sırasında taşmadan ölçüsünü takip eder. */
+html[data-pack="liquid"] #github-repo-link[data-ktu-glass],
+html[data-pack="liquid"] #github-repo-link[data-ktu-glass][data-glass-ready] {
+    overflow:hidden !important;
+    isolation:isolate;
+    color:#f0f6fc !important;
+    transition:background-color .3s ease, border-color .3s ease, transform .32s cubic-bezier(.25,.8,.25,1);
+}
+html[data-pack="liquid"] #github-repo-link[data-ktu-glass]::before,
+html[data-pack="liquid"] #github-repo-link[data-ktu-glass]::after {
+    inset:0; padding:1px; z-index:0;
+    transition:opacity .36s cubic-bezier(.25,.8,.25,1);
+}
+html[data-pack="liquid"] #github-repo-link[data-ktu-glass] > :not(canvas) { position:relative; z-index:1; }
+.github-repo-link .github-star { transition:max-width .52s cubic-bezier(.4,0,.25,1); }
+.github-repo-link:is(:hover,:focus-visible,[data-star-hover="true"],.is-starring) .github-star { max-width:var(--gh-star-open-width,6rem); }
+.github-repo-link .github-star-icon { transition:transform .43s cubic-bezier(.25,.8,.25,1); }
+.github-repo-link .github-star-text { transition:opacity .3s ease, transform .43s cubic-bezier(.25,.8,.25,1); }
+.github-repo-link:is(:hover,:focus-visible,[data-star-hover="true"]) .github-star-icon { transform:rotate(-7deg) scale(1.06); }
+html[data-pack="liquid"] .lg-whatsnew[data-ktu-glass] { color:#f3f5fa !important; }
+@media (prefers-reduced-motion:reduce) {
+    .github-repo-link, .github-repo-link .github-star, .github-repo-link .github-star-text,
+    .github-repo-link .github-star-icon, #final-prep-fab .prep-fab-idle, #final-prep-fab .prep-fab-hover {
+        transition:none !important;
+    }
+}
+html.simple-mode .github-repo-link, html.simple-mode .github-repo-link .github-star,
+html.simple-mode .github-repo-link .github-star-text, html.simple-mode .github-repo-link .github-star-icon {
+    transition:none !important;
+}

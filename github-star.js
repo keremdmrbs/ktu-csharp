@@ -6,6 +6,17 @@
         if (text) {
             const idle = text.textContent;
             let timer = 0;
+            const star = text.closest(".github-star");
+            const icon = star?.querySelector(".github-star-icon");
+            const measureStar = () => {
+                if (!star || !icon) return;
+                const gap = parseFloat(getComputedStyle(star).columnGap) || 0;
+                const width = Math.ceil(icon.offsetWidth + gap + text.scrollWidth + 1);
+                if (width > 2) link.style.setProperty("--gh-star-open-width", width + "px");
+            };
+            measureStar();
+            document.fonts?.ready.then(measureStar);
+            window.addEventListener("resize", measureStar, { passive: true });
 
             const triggerStarFeedback = () => {
                 link.classList.remove("is-starring");
@@ -13,11 +24,13 @@
                 link.classList.add("is-starring");
                 link.setAttribute("data-star-hover", "true");
                 text.textContent = "Yıldızlanıyor...";
+                measureStar();
                 clearTimeout(timer);
                 timer = setTimeout(() => {
                     link.classList.remove("is-starring");
                     link.removeAttribute("data-star-hover");
                     text.textContent = idle;
+                    measureStar();
                 }, 1400);
             };
 

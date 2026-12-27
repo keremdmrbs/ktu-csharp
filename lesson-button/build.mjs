@@ -11,7 +11,7 @@ const run = (cmd) => execSync(cmd, { stdio: 'inherit' })
 if (!existsSync('.lg-src')) run('git clone -q https://github.com/bilalgursen/liquid-glass.git .lg-src')
 run(`git -C .lg-src checkout -qf ${COMMIT}`)
 
-// Tek yama: daha önce tamamlanmış ders, buton "Tamamlandı" halinde açılsın.
+// Daha önce tamamlanmış ders, buton "Tamamlandı" halinde açılsın.
 const file = '.lg-src/src/components/liquid-glass/glass-action-button.tsx'
 let source = readFileSync(file, 'utf8')
 const patch = (from, to) => {
@@ -22,6 +22,14 @@ patch('  resetKey,\n  icon,\n', '  resetKey,\n  defaultDone = false,\n  icon,\n'
 patch("useState<GlassActionState>('idle')", "useState<GlassActionState>(defaultDone ? 'success' : 'idle')")
 patch('export type GlassActionButtonProps = {\n', 'export type GlassActionButtonProps = {\n  defaultDone?: boolean\n')
 writeFileSync(file, source)
+
+// Siteye ait sabit paneller ayrı bir cam katmanıdır. Kütüphanenin dialog
+// sınırını özel panel işaretiyle genişlet; arkadaki FAB ile birleşmeyi önle.
+const engineFile = '.lg-src/src/components/liquid-glass/engine.ts'
+const engineSource = readFileSync(engineFile, 'utf8')
+const scopeSelector = `dialog, [role="dialog"], [role="alertdialog"]`
+if (!engineSource.includes(scopeSelector)) throw new Error('Cam panel sınırı yama noktası bulunamadı')
+writeFileSync(engineFile, engineSource.replace(scopeSelector, scopeSelector + ', [data-ktu-glass-scope]'))
 
 await esbuild.build({
     entryPoints: ['entry.jsx'],
