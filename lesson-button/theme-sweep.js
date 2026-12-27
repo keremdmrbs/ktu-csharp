@@ -21,6 +21,7 @@ function mix(color, other, amount) {
 let pending = false
 window.ktuThemeSweep = (control, accent, change) => {
     const html = document.documentElement
+    if (window.ktuWebGL2?.available === false) return false
     if (pending || html.hasAttribute('data-sweep')) return true
     if (!control?.isConnected || !control.getBoundingClientRect().width ||
         html.classList.contains('simple-mode') || html.classList.contains('mobile-ui-mode') ||

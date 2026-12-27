@@ -22,7 +22,22 @@ const keys = new WeakMap()
 let nextKey = 0
 let current = []
 let previousSignature = ''
+let previousAccent = ''
 let frame = 0
+
+function activeAccent() {
+    const html = document.documentElement
+    const inline = html.style.getPropertyValue('--accent').trim()
+    const color = inline || getComputedStyle(html).getPropertyValue('--accent').trim()
+    return /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : '#3291ff'
+}
+
+function accentTint(hex) {
+    const base = '0c1425', accent = hex.slice(1)
+    const channel = i => Math.round(parseInt(base.slice(i, i + 2), 16) * .62 +
+        parseInt(accent.slice(i, i + 2), 16) * .38).toString(16).padStart(2, '0')
+    return '#' + [0, 2, 4].map(channel).join('')
+}
 
 function modeOf(host) {
     if (host.id === 'github-repo-link') return 'github'
@@ -48,25 +63,29 @@ function sync() {
     }
     current = hosts
     const dark = !html.classList.contains('light')
+    const accent = activeAccent()
+    previousAccent = accent
     const signature = hosts.map(host => {
         if (!keys.has(host)) keys.set(host, ++nextKey)
         const mode = modeOf(host)
         if (host.dataset.ktuGlass !== mode) host.dataset.ktuGlass = mode
         if (!host.hasAttribute('data-glass-host')) host.setAttribute('data-glass-host', '')
         return keys.get(host) + ':' + mode + ':' + host.disabled
-    }).join('|') + ':' + dark + ':' + motion.matches
+    }).join('|') + ':' + dark + ':' + motion.matches + ':' + accent
     if (signature === previousSignature) return
     previousSignature = signature
+    // Keep the host markers and CSS glass style; do not mount GPU layers without WebGL2.
+    if (window.ktuWebGL2?.available === false) return
     const neutral = dark ? '#10131c' : '#f9fafc'
     const strong = dark ? '#f2f3f5' : '#141820'
     // Düğmenin var olan zemin/yazı kontrastına uygun cam rengi.
     const optics = mode => ({
-        tintColor: mode === 'github' ? '#080b14' : mode === 'news' ? '#15253d' : mode === 'primary' ? strong : mode === 'danger' ? '#db335e' : neutral,
+        tintColor: mode === 'github' ? '#080b14' : mode === 'news' ? accentTint(accent) : mode === 'primary' ? strong : mode === 'danger' ? '#db335e' : neutral,
         refraction: mode === 'github' ? .45 : 1,
         reflection: mode === 'github' ? .75 : 1.15,
         rim: mode === 'github' ? .7 : 1.1, mirror: mode === 'github' ? .4 : .9,
-        borderColor: mode === 'warning' ? '#e85c77' : mode === 'selected' ? (dark ? '#e1e9ff' : '#65718b') : (dark ? '#fff' : '#242936'),
-        borderAlpha: mode === 'selected' ? .43 : mode === 'warning' ? .38 : mode === 'github' ? .09 : .14,
+        borderColor: mode === 'news' ? accent : mode === 'warning' ? '#e85c77' : mode === 'selected' ? (dark ? '#e1e9ff' : '#65718b') : (dark ? '#fff' : '#242936'),
+        borderAlpha: mode === 'news' ? .52 : mode === 'selected' ? .43 : mode === 'warning' ? .38 : mode === 'github' ? .09 : .14,
         shadow: mode === 'github' ? .28 : .55,
     })
     flushSync(() => root.render(hosts.map(host => {
@@ -74,7 +93,7 @@ function sync() {
         return createPortal(
             <GlassLayer
                 material="clear" surface="liquid"
-                tint={mode === 'github' ? .78 : mode === 'news' ? .76 : mode === 'primary' || mode === 'danger' ? .92 : mode === 'selected' ? (dark ? .54 : .76) : (dark ? .28 : .6)}
+                tint={mode === 'github' ? .78 : mode === 'news' ? (dark ? .82 : .92) : mode === 'primary' || mode === 'danger' ? .92 : mode === 'selected' ? (dark ? .54 : .76) : (dark ? .28 : .6)}
                 blur={2} optics={optics(mode)}
                 except="#final-prep-fab, #notes-fab"
                 swell={!motion.matches && !host.disabled && !['guide-info-icon', 'github-repo-link'].includes(host.id)}
@@ -89,14 +108,16 @@ const schedule = () => { if (!frame) frame = requestAnimationFrame(sync) }
 // Dinamik haftalar, pratik görevleri ve filtreler className/innerHTML ile yeniden çizilir.
 const observer = new MutationObserver(changes => {
     if (changes.some(change => {
-        if (change.type === 'attributes') return change.target === document.documentElement ||
-            change.target.matches?.(SELECTOR)
+        if (change.type === 'attributes') {
+            if (change.target === document.documentElement) return change.attributeName !== 'style' || activeAccent() !== previousAccent
+            return change.target.matches?.(SELECTOR)
+        }
         return [...change.addedNodes, ...change.removedNodes].some(node =>
             node.nodeType === 1 && (node.matches(SELECTOR) || node.querySelector(SELECTOR)))
     })) schedule()
 })
 observer.observe(document.body, { childList: true, subtree: true, attributes: true,
     attributeFilter: ['class', 'disabled', 'aria-pressed', 'data-pack'] })
-observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-pack'] })
+observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-pack', 'style'] })
 motion.addEventListener('change', schedule)
 schedule()

@@ -1302,7 +1302,7 @@
                         <div class="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-1.5">
                             <div class="text-xs font-mono accent-text">03 • CANLI ÇIKTI & PRATİK</div>
                             <div class="text-sm font-semibold t-primary">Gör ve Kendin Yaz</div>
-                            <p class="text-xs leading-relaxed t-secondary">Her kodun terminal çıktısını gör, üçgen/gün simülatörünü dene ve pratik kutusunda kendi kodunu test et.</p>
+                            <p class="text-xs leading-relaxed t-secondary">Örnek terminal çıktılarını gör, üçgen/gün simülatörünü dene ve pratik kutusunda kodunun temel yapısını kontrol et.</p>
                         </div>
                         <div class="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-1.5">
                             <div class="text-xs font-mono accent-text">04 • ÖZELLEŞTİRME</div>
@@ -1334,7 +1334,7 @@
                         <div>
                             <div id="practice-week-label" class="text-xs font-mono uppercase tracking-widest accent-text">Uygulama Alanı • 1. ve 2. Hafta</div>
                             <h2 class="text-2xl font-bold t-primary mt-1">Kod Pratiği — Şimdi Sıra Sende</h2>
-                            <p class="text-xs sm:text-sm t-secondary mt-1">Aşağıdaki görevlerden birini seç, C# kodunu yaz ve doğrulama motoruyla test et.</p>
+                            <p class="text-xs sm:text-sm t-secondary mt-1">Aşağıdaki görevlerden birini seç ve C# kodunun temel yapısını kontrol et. Gerçek derleme veya çalıştırma yapılmaz.</p>
                         </div>
                         <div id="practice-tabs" class="flex flex-wrap gap-2">
                             <button type="button" data-task="0" class="practice-tab px-3.5 py-2 rounded-xl text-xs font-semibold accent-soft cursor-pointer">Görev 1</button>
@@ -1379,7 +1379,7 @@
 
                             <div class="flex flex-wrap items-center gap-3">
                                 <button id="practice-check-btn" type="button" class="magnetic-btn accent-btn px-5 py-3 rounded-2xl text-xs sm:text-sm cursor-pointer">
-                                    Kodu Kontrol Et ve Çalıştır
+                                    Kodun Yapısını Kontrol Et
                                 </button>
                                 <button id="practice-solution-btn" type="button" class="px-4 py-3 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 text-xs sm:text-sm font-medium t-secondary transition cursor-pointer">
                                     Örnek Çözümü Göster
@@ -1407,16 +1407,16 @@
                     </div>
                 </section>
 
-                <!-- HAFTALIK PEKİŞTİRME TESTİ (6 SORU) -->
+                <!-- HAFTALIK PEKİŞTİRME TESTİ -->
                 <section id="quiz-section" class="liquid-glass spotlight-card rounded-3xl p-6 sm:p-8 space-y-6">
                     <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                         <div>
                             <div class="text-xs font-mono uppercase tracking-widest accent-text">Kendini Ölç</div>
                             <h2 id="quiz-week-title" class="text-2xl font-bold t-primary mt-1">Hafta 1 & 2 Pekiştirme Testi</h2>
-                            <p id="quiz-week-description" class="text-xs sm:text-sm t-secondary mt-1">Seçili haftanın 6 sorusuyla konuları pekiştir. Cevapların anında kaydedilir.</p>
+                            <p id="quiz-week-description" class="text-xs sm:text-sm t-secondary mt-1">Seçili haftanın test durumu kontrol ediliyor.</p>
                         </div>
                         <div class="px-4 py-2.5 rounded-2xl accent-soft font-mono text-xs sm:text-sm font-semibold">
-                            Skor: <span id="quiz-score-display">0 / 6</span>
+                            Skor: <span id="quiz-score-display">—</span>
                         </div>
                     </div>
 
@@ -1783,6 +1783,7 @@
     
 
 
+    <script src="./webgl-capability.js"></script>
     <script src="./liquid-controls.bundle.js"></script>
     <script src="./lesson-button.bundle.js"></script>
     <script type="module" src="./script.js"></script>

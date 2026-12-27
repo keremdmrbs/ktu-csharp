@@ -29,7 +29,11 @@ const engineFile = '.lg-src/src/components/liquid-glass/engine.ts'
 const engineSource = readFileSync(engineFile, 'utf8')
 const scopeSelector = `dialog, [role="dialog"], [role="alertdialog"]`
 if (!engineSource.includes(scopeSelector)) throw new Error('Cam panel sınırı yama noktası bulunamadı')
-writeFileSync(engineFile, engineSource.replace(scopeSelector, scopeSelector + ', [data-ktu-glass-scope]'))
+const engineGetter = 'export function getGlassEngine(): GlassEngine | null {'
+if (!engineSource.includes(engineGetter)) throw new Error('WebGL2 yama noktası bulunamadı')
+writeFileSync(engineFile, engineSource
+    .replace(scopeSelector, scopeSelector + ', [data-ktu-glass-scope]')
+    .replace(engineGetter, engineGetter + '\n  if (typeof window !== "undefined" && (window as Window & { ktuWebGL2?: { available: boolean } }).ktuWebGL2?.available === false) return null'))
 
 await esbuild.build({
     entryPoints: ['entry.jsx'],
