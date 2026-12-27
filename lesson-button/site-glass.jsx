@@ -3,6 +3,7 @@
 // klavye davranışı, erişim kontrolü ve dinamik sınıflar yerinde kalır.
 import { createPortal, flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
+import { liquidTint, liquidBlur, normalizeLiquidBlur, normalizeLiquidTransparency } from '../liquid-appearance.js'
 import { GlassLayer } from './.lg-src/src/components/liquid-glass/glass-layer'
 
 const SELECTOR = [
@@ -22,7 +23,7 @@ const keys = new WeakMap()
 let nextKey = 0
 let current = []
 let previousSignature = ''
-let previousAccent = ''
+let previousAppearance = ''
 let frame = 0
 
 function activeAccent() {
@@ -37,6 +38,16 @@ function accentTint(hex) {
     const channel = i => Math.round(parseInt(base.slice(i, i + 2), 16) * .62 +
         parseInt(accent.slice(i, i + 2), 16) * .38).toString(16).padStart(2, '0')
     return '#' + [0, 2, 4].map(channel).join('')
+}
+
+function appearance() {
+    const html = document.documentElement
+    return {
+        accent: activeAccent(),
+        blur: normalizeLiquidBlur(html.style.getPropertyValue('--lg-appearance-blur')),
+        transparency: normalizeLiquidTransparency(html.style.getPropertyValue('--lg-appearance-transparency')),
+        mobile: html.classList.contains('mobile-ui-mode')
+    }
 }
 
 function modeOf(host) {
@@ -63,15 +74,15 @@ function sync() {
     }
     current = hosts
     const dark = !html.classList.contains('light')
-    const accent = activeAccent()
-    previousAccent = accent
+    const { accent, blur, transparency, mobile } = appearance()
+    previousAppearance = JSON.stringify({ accent, blur, transparency, mobile })
     const signature = hosts.map(host => {
         if (!keys.has(host)) keys.set(host, ++nextKey)
         const mode = modeOf(host)
         if (host.dataset.ktuGlass !== mode) host.dataset.ktuGlass = mode
         if (!host.hasAttribute('data-glass-host')) host.setAttribute('data-glass-host', '')
         return keys.get(host) + ':' + mode + ':' + host.disabled
-    }).join('|') + ':' + dark + ':' + motion.matches + ':' + accent
+    }).join('|') + ':' + dark + ':' + motion.matches + ':' + previousAppearance
     if (signature === previousSignature) return
     previousSignature = signature
     // Keep the host markers and CSS glass style; do not mount GPU layers without WebGL2.
@@ -90,11 +101,13 @@ function sync() {
     })
     flushSync(() => root.render(hosts.map(host => {
         const mode = modeOf(host)
+        const baseTint = mode === 'github' ? .78 : mode === 'news' ? (dark ? .82 : .92) : mode === 'primary' || mode === 'danger' ? .92 : mode === 'selected' ? (dark ? .54 : .76) : (dark ? .28 : .6)
+        const minTint = ['primary', 'danger'].includes(mode) ? .78 : ['github', 'news'].includes(mode) ? .62 : mode === 'selected' || !dark ? .30 : .12
         return createPortal(
             <GlassLayer
                 material="clear" surface="liquid"
-                tint={mode === 'github' ? .78 : mode === 'news' ? (dark ? .82 : .92) : mode === 'primary' || mode === 'danger' ? .92 : mode === 'selected' ? (dark ? .54 : .76) : (dark ? .28 : .6)}
-                blur={2} optics={optics(mode)}
+                tint={liquidTint(baseTint, transparency, minTint)}
+                blur={liquidBlur(2, blur, mobile)} optics={optics(mode)}
                 except="#final-prep-fab, #notes-fab"
                 swell={!motion.matches && !host.disabled && !['guide-info-icon', 'github-repo-link'].includes(host.id)}
                 pull={false}
@@ -109,7 +122,7 @@ const schedule = () => { if (!frame) frame = requestAnimationFrame(sync) }
 const observer = new MutationObserver(changes => {
     if (changes.some(change => {
         if (change.type === 'attributes') {
-            if (change.target === document.documentElement) return change.attributeName !== 'style' || activeAccent() !== previousAccent
+            if (change.target === document.documentElement) return change.attributeName !== 'style' || JSON.stringify(appearance()) !== previousAppearance
             return change.target.matches?.(SELECTOR)
         }
         return [...change.addedNodes, ...change.removedNodes].some(node =>

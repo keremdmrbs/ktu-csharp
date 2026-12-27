@@ -3,6 +3,7 @@
         import { getFirestore, doc, serverTimestamp, collection, query, orderBy, limit, onSnapshot, setDoc, addDoc, updateDoc, deleteDoc, arrayUnion, increment } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
         import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 
+import { DEFAULT_LIQUID_BLUR, DEFAULT_LIQUID_TRANSPARENCY, normalizeLiquidBlur, normalizeLiquidTransparency, liquidTint, liquidBlur } from "./liquid-appearance.js";
 import { hasPracticeValidator, validatePracticeCode, validateFinalPrepCode } from "./practice-validation.js";
 
 let OFFICIAL_COURSE_EXAMS = [];
@@ -16,6 +17,7 @@ let COURSE_LESSONS = [];
 let licenseVerified = false;
 let contentLoading = false;
 const weekEnterAnimations = new Set();
+let pendingWeekChange = null;
 let demoMode = false;
 const DEMO_WEEK_ID = "w1-2";
 let cloudExamCourses = null;
@@ -1854,6 +1856,8 @@ class Program
             jellykitMode: "dark",
             liquidMode: "dark",
             liquidAccent: "#3291ff",
+            liquidBlurLevel: DEFAULT_LIQUID_BLUR,
+            liquidTransparency: DEFAULT_LIQUID_TRANSPARENCY,
             v18ThemeMigrated: true,
             mobileUiPref: "auto",
             mobileUiMode: false,
@@ -2883,6 +2887,49 @@ if (durum == "Aktif")
             return getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#3291FF";
         }
 
+        // Live updates are local UI preferences, not course progress.
+        function syncLiquidAppearance() {
+            const html = document.documentElement;
+            const blur = state.liquidBlurLevel = normalizeLiquidBlur(state.liquidBlurLevel);
+            const transparency = state.liquidTransparency = normalizeLiquidTransparency(state.liquidTransparency);
+            const active = state.pack === "liquid" && !state.simpleMode;
+            const mobile = !!state.mobileUiMode;
+            html.style.setProperty("--lg-appearance-blur", String(blur));
+            html.style.setProperty("--lg-appearance-transparency", String(transparency));
+            html.style.setProperty("--lg-appearance-fallback-blur", liquidBlur(10, blur, mobile) + "px");
+            html.style.setProperty("--lg-appearance-header-blur", liquidBlur(24, blur, mobile) + "px");
+            html.style.setProperty("--lg-appearance-mobile-header-blur", liquidBlur(20, blur, mobile) + "px");
+            html.style.setProperty("--lg-appearance-preview-blur", liquidBlur(2, blur, mobile) + "px");
+            const cover = (name, base, min) => html.style.setProperty("--lg-appearance-" + name, (liquidTint(base, transparency, min) * 100).toFixed(2) + "%");
+            cover("header-cover", .80, .55);
+            cover("nav-cover", .70, .30);
+            cover("mobile-header-cover", html.classList.contains("light") ? .78 : .74, .55);
+            cover("preview-cover", .50, .12);
+            cover("clear-cover", .45, html.classList.contains("light") ? .30 : .12);
+            cover("selected-cover", .65, .30);
+            cover("strong-cover", .92, .80);
+            cover("github-cover", .78, .62);
+            cover("news-cover", .82, .62);
+            html.toggleAttribute("data-lg-custom-transparency", transparency !== DEFAULT_LIQUID_TRANSPARENCY);
+
+            const blurInput = document.getElementById("liquid-blur-input");
+            const transparencyInput = document.getElementById("liquid-transparency-input");
+            blurInput.value = String(blur);
+            transparencyInput.value = String(transparency);
+            blurInput.style.setProperty("--range-fill", (blur / 16 * 100) + "%");
+            transparencyInput.style.setProperty("--range-fill", transparency + "%");
+            blurInput.setAttribute("aria-valuetext", blur + " piksel");
+            transparencyInput.setAttribute("aria-valuetext", "Yüzde " + transparency);
+            document.getElementById("liquid-blur-value").textContent = blur + " px";
+            document.getElementById("liquid-transparency-value").textContent = "%" + transparency;
+            blurInput.disabled = transparencyInput.disabled = document.getElementById("liquid-appearance-reset").disabled = !active;
+            document.getElementById("liquid-appearance-hint").textContent = state.simpleMode
+                ? "Sade Mod açık. Cam efektleri kapalı; tercihlerin korunur."
+                : state.pack !== "liquid" ? "Bu ayarlar yalnızca LiquidGlass temasında uygulanır."
+                : mobile ? "Cam yüzeyleri ayarla. Akıcılık için mobilde bulanıklık sınırlandırılır."
+                : "Cam yüzeylerin görünümünü ayarla. Yazılar ve simgeler etkilenmez.";
+        }
+
         function syncLiquidControls(isMobileDev) {
             const color = liquidControlColor();
             const setRange = (id, value) => liquidRangeControls[id]?.update({ value, color });
@@ -3169,6 +3216,7 @@ if (durum == "Aktif")
             state.glassOpacity = Math.max(0, Math.min(35, Number(state.glassOpacity ?? 3)));
             html.style.setProperty("--glass-opacity", `${state.glassOpacity / 100}`);
             html.style.setProperty("--glass-opacity-percent", `${state.glassOpacity}%`);
+            syncLiquidAppearance();
             html.style.setProperty("--font-scale", `${state.fontScale / 100}`);
 
             const allowedCursorStyles = ["halo", "focus", "spotlight", "trail", "dot", "orbit", "crosshair", "diamond", "pulse"];
@@ -4091,6 +4139,7 @@ if (durum == "Aktif")
 
         function switchPageView(page, scrollTargetId = null) {
             currentPageView = page;
+            if (page !== "home") cancelWeekTransitions();
             const views = {
                 home: document.getElementById("home-page-view"),
                 exams: document.getElementById("exam-page-view"),
@@ -4161,6 +4210,7 @@ if (durum == "Aktif")
         function openStudy(mode) {
             if (mode) studyUi.mode = mode;
             currentPageView = "study";
+            cancelWeekTransitions();
             stEl("home-page-view").classList.add("hidden");
             stEl("exam-page-view").classList.add("hidden");
             stEl("prep-page-view").classList.add("hidden");
@@ -4433,10 +4483,10 @@ if (durum == "Aktif")
 
                     if (!document.getElementById("cd-days")) {
                         timerGrid.innerHTML = `
-                            <div class="px-3 py-2.5 rounded-2xl bg-black/25 border border-white/10 text-center min-w-[62px]"><div id="cd-days" class="font-mono text-xl sm:text-2xl font-extrabold accent-text">--</div><div class="text-[10px] uppercase tracking-wider t-muted mt-0.5">Gün</div></div>
-                            <div class="px-3 py-2.5 rounded-2xl bg-black/25 border border-white/10 text-center min-w-[62px]"><div id="cd-hours" class="font-mono text-xl sm:text-2xl font-extrabold t-primary">--</div><div class="text-[10px] uppercase tracking-wider t-muted mt-0.5">Saat</div></div>
-                            <div class="px-3 py-2.5 rounded-2xl bg-black/25 border border-white/10 text-center min-w-[62px]"><div id="cd-mins" class="font-mono text-xl sm:text-2xl font-extrabold t-primary">--</div><div class="text-[10px] uppercase tracking-wider t-muted mt-0.5">Dakika</div></div>
-                            <div class="px-3 py-2.5 rounded-2xl bg-black/25 border border-white/10 text-center min-w-[62px]"><div id="cd-secs" class="font-mono text-xl sm:text-2xl font-extrabold t-secondary">--</div><div class="text-[10px] uppercase tracking-wider t-muted mt-0.5">Saniye</div></div>
+                            <div class="home-exam-time-unit px-3 py-2.5 rounded-2xl bg-black/25 border border-white/10 text-center min-w-[62px]"><div id="cd-days" class="font-mono text-xl sm:text-2xl font-extrabold accent-text">--</div><div class="text-[10px] uppercase tracking-wider t-muted mt-0.5">Gün</div></div>
+                            <div class="home-exam-time-unit px-3 py-2.5 rounded-2xl bg-black/25 border border-white/10 text-center min-w-[62px]"><div id="cd-hours" class="font-mono text-xl sm:text-2xl font-extrabold t-primary">--</div><div class="text-[10px] uppercase tracking-wider t-muted mt-0.5">Saat</div></div>
+                            <div class="home-exam-time-unit px-3 py-2.5 rounded-2xl bg-black/25 border border-white/10 text-center min-w-[62px]"><div id="cd-mins" class="font-mono text-xl sm:text-2xl font-extrabold t-primary">--</div><div class="text-[10px] uppercase tracking-wider t-muted mt-0.5">Dakika</div></div>
+                            <div class="home-exam-time-unit px-3 py-2.5 rounded-2xl bg-black/25 border border-white/10 text-center min-w-[62px]"><div id="cd-secs" class="font-mono text-xl sm:text-2xl font-extrabold t-secondary">--</div><div class="text-[10px] uppercase tracking-wider t-muted mt-0.5">Saniye</div></div>
                         `;
                     }
 
@@ -5453,6 +5503,7 @@ if (durum == "Aktif")
             return wid ? all.filter((l) => !l.weekId || l.weekId === wid) : all;
         }
         function setActiveWeek(id) {
+            cancelWeekTransitions(false);
             if (demoMode && id !== DEMO_WEEK_ID) return;
             userPickedWeek = id;
             try { localStorage.setItem(ACTIVE_WEEK_KEY, id); } catch (e) {}
@@ -5465,52 +5516,83 @@ if (durum == "Aktif")
             renderQuiz();
             updateProgressUI();
         }
-        // Hafif, yerel içerik geçişi: eski sayfanın tümünü snapshot yapmaz,
-        // dersleri yeniden çizdikten sonra sadece ekranda kalan bölümleri canlandırır.
-        function cancelWeekTransitions() {
+        // Fade out the original content before replacing it, then softly fade in
+        // the new week. Animate only nearby content, never the entire long page.
+        function cancelWeekTransitions(commitPending = true) {
+            const change = pendingWeekChange;
+            pendingWeekChange = null;
             for (const animation of weekEnterAnimations) animation.cancel();
             weekEnterAnimations.clear();
+            if (commitPending && change) change.commit(false);
         }
-        function animateWeekChange() {
-            cancelWeekTransitions();
-            if (state.simpleMode || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-            const heading = document.getElementById("lessons-week-title")?.parentElement;
-            const count = document.getElementById("lessons-week-count");
+        function weekMotionEnabled() {
+            return !state.simpleMode && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+        }
+        function weekTransitionTargets() {
+            const header = document.getElementById("lessons-week-title")?.parentElement?.parentElement;
             const sidebar = document.getElementById("lg-side");
             const cards = Array.from(document.getElementById("lessons-container")?.children || []);
-            const visible = el => {
+            const near = el => {
                 if (!el || typeof el.animate !== "function") return false;
                 const rect = el.getBoundingClientRect();
-                return rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < innerHeight;
+                return rect.width > 0 && rect.height > 0 && rect.bottom > -120 && rect.top < innerHeight + 500;
             };
-            const targets = [heading, count, sidebar, ...cards.filter(visible).slice(0, 2)].filter(visible);
-            for (const el of targets) {
+            // Include the first cards even when the upper week picker scrolls to them.
+            const targets = [...new Set([header, sidebar, ...cards.slice(0, 2), ...cards.filter(near).slice(0, 3)])];
+            return targets.filter(el => el && typeof el.animate === "function" && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0);
+        }
+        function animateWeekPhase(entering) {
+            const animations = weekTransitionTargets().map(el => {
+                if (el.parentElement?.id === "lessons-container") el.classList.add("week-transitioned");
                 const animation = el.animate(
-                    [{ opacity: .3, transform: "translateY(5px)" }, { opacity: 1, transform: "translateY(0)" }],
-                    { duration: 260, easing: "cubic-bezier(.22, 1, .36, 1)" }
+                    entering
+                        ? [{ opacity: .05, transform: "translateY(9px)" }, { opacity: 1, transform: "translateY(0)" }]
+                        : [{ opacity: 1, transform: "translateY(0)" }, { opacity: .05, transform: "translateY(-5px)" }],
+                    entering
+                        ? { duration: 580, easing: "cubic-bezier(.22,.75,.25,1)", fill: "both" }
+                        : { duration: 210, easing: "cubic-bezier(.4,0,.65,1)", fill: "both" }
                 );
                 weekEnterAnimations.add(animation);
-                animation.finished.then(() => weekEnterAnimations.delete(animation), () => weekEnterAnimations.delete(animation));
-            }
+                const finished = animation.finished.then(() => {
+                    if (entering) { weekEnterAnimations.delete(animation); animation.cancel(); }
+                }, () => weekEnterAnimations.delete(animation));
+                return finished;
+            });
+            return Promise.all(animations);
         }
         function onWeekTabClick(e) {
             const b = e.target.closest("[data-wk]");
             if (!b || b.disabled) return;
             const weekId = b.dataset.wk;
-            const changed = weekId !== getActiveWeekId();
             const tabsId = b.closest("#week-tabs, #lesson-week-tabs")?.id;
             const restoreFocus = document.activeElement === b;
+            if (pendingWeekChange?.id === weekId) return;
+            const changed = weekId !== getActiveWeekId();
+            cancelWeekTransitions(false);
+            programmaticScrollUntil = Date.now() + 1800;
             if (changed) {
-                setActiveWeek(weekId);
-                // renderWeekTabs() düğmeleri yeniliyor; klavye odağı kaybolmasın.
-                if (restoreFocus && tabsId) {
-                    Array.from(document.getElementById(tabsId)?.querySelectorAll("[data-wk]") || [])
-                        .find(tab => tab.dataset.wk === weekId)?.focus({ preventScroll: true });
-                }
+                const change = {
+                    id: weekId,
+                    commit(animate) {
+                        pendingWeekChange = null;
+                        setActiveWeek(weekId);
+                        if (restoreFocus && tabsId && currentPageView === "home" &&
+                            (document.activeElement === b || document.activeElement === document.body)) {
+                            Array.from(document.getElementById(tabsId)?.querySelectorAll("[data-wk]") || [])
+                                .find(tab => tab.dataset.wk === weekId)?.focus({ preventScroll: true });
+                        }
+                        if (animate && currentPageView === "home" && weekMotionEnabled()) animateWeekPhase(true);
+                    }
+                };
+                if (weekMotionEnabled()) {
+                    pendingWeekChange = change;
+                    // The exit is held until the new DOM is ready; latest click wins.
+                    animateWeekPhase(false).then(() => {
+                        if (pendingWeekChange === change) change.commit(true);
+                    });
+                } else change.commit(false);
             }
-            programmaticScrollUntil = Date.now() + 1400;
             switchPageView("home", "lessons-section");
-            if (changed) animateWeekChange();
             playInterfaceSound("tap");
         }
         function renderLessonsHeader(count, extraCount = 0) {
@@ -5524,6 +5606,7 @@ if (durum == "Aktif")
         }
         // Bir derse git: gerekirse o dersin haftasına geçer, sonra kartı ekrana getirir.
         function goToLesson(lessonId, block = "start") {
+            cancelWeekTransitions(false);
             const lesson = getLessons(state.userName).find((l) => l.id === lessonId);
             if (!lesson) return false;
             programmaticScrollUntil = Date.now() + 1400;
@@ -5657,7 +5740,7 @@ if (durum == "Aktif")
             });
             const last = PUBLISHED_WEEKS[PUBLISHED_WEEKS.length - 1];
             const b = document.getElementById("hero-week-badge");
-            if (b && last) b.textContent = `${last.label} Aktif • Her Hafta Güncellenir`;
+            if (b && last) b.textContent = `${last.label} Aktif • Ders İşlenen Haftalarda Güncellenir`;
         }
         function renderAdminWeeks() {
             const el = A("admin-weeks");
@@ -8025,6 +8108,24 @@ if (durum == "Aktif")
                 btn.addEventListener("click", () => setLiquidAccent(btn.dataset.liquidAccent));
             });
 
+            document.getElementById("liquid-blur-input").addEventListener("input", (e) => {
+                state.liquidBlurLevel = normalizeLiquidBlur(e.target.value);
+                syncLiquidAppearance();
+                saveState(true);
+            });
+            document.getElementById("liquid-transparency-input").addEventListener("input", (e) => {
+                state.liquidTransparency = normalizeLiquidTransparency(e.target.value);
+                syncLiquidAppearance();
+                saveState(true);
+            });
+            document.getElementById("liquid-appearance-reset").addEventListener("click", () => {
+                state.liquidBlurLevel = DEFAULT_LIQUID_BLUR;
+                state.liquidTransparency = DEFAULT_LIQUID_TRANSPARENCY;
+                syncLiquidAppearance();
+                saveState(true);
+            });
+
+            matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", e => { if (e.matches) cancelWeekTransitions(); });
             document.getElementById("quick-theme-btn").addEventListener("click", (e) => {
                 const from = e.currentTarget;
                 if (state.pack === "liquid") {
@@ -8681,27 +8782,33 @@ if (durum == "Aktif")
 
             // Arama paleti (Ctrl+K) + Kaldığın yerden devam et
             const pal = document.createElement("div");
-            pal.className = "fixed inset-0 z-[150] hidden items-start justify-center pt-[12vh] px-4 bg-black/60 backdrop-blur-sm";
-            pal.innerHTML = `<div class="w-full max-w-xl liquid-glass-strong rounded-3xl overflow-hidden animate-fade-up">
+            pal.id = "ktu-search-overlay";
+            pal.className = "hidden";
+            pal.setAttribute("role", "dialog");
+            pal.setAttribute("aria-modal", "true");
+            pal.setAttribute("aria-label", "Hızlı arama");
+            pal.innerHTML = `<div id="ktu-search-host" hidden></div><div id="ktu-search-fallback" class="ktu-search-fallback">
+                <div class="ktu-search-header"><span>Hızlı Arama</span><button id="palette-close" type="button" class="ktu-search-close" aria-label="Aramayı kapat">Esc <span aria-hidden="true">×</span></button></div>
                 <input id="palette-input" placeholder="Ders, sınav veya not ara…" autocomplete="off" class="w-full px-5 py-4 bg-transparent border-b border-white/10 text-sm t-primary focus:outline-none">
                 <div id="palette-list" class="max-h-[50vh] overflow-y-auto p-2"></div>
                 <div class="px-4 py-2 text-[11px] t-muted border-t border-white/10 flex justify-between"><span>↑↓ gez • Enter aç</span><span>Esc kapat</span></div></div>`;
             document.body.appendChild(pal);
             const pIn = pal.querySelector("#palette-input"), pList = pal.querySelector("#palette-list");
             const lower = (t) => String(t || "").toLocaleLowerCase("tr").replace(/<[^>]*>/g, "");
-            let pItems = [], pSel = 0;
+            let pItems = [], pSel = 0, unmountSearch = null, previousSearchFocus = null;
+            const glassHost = pal.querySelector("#ktu-search-host"), fallbackHost = pal.querySelector("#ktu-search-fallback");
 
             const buildItems = () => {
                 const items = [
-                    { ico: "🏠", t: "Ana Sayfa", sub: "Sayfa", run: () => switchPageView("home") },
-                    { ico: "📅", t: "Sınav Takvimi", sub: "Sayfa", run: () => switchPageView("exams") },
-                    { ico: "🎓", t: "Sınava Hazırlık", sub: "Final sayfası", run: () => switchPageView("prep") },
-                    { ico: "🧩", t: "Kod Pratiği", sub: "Bölüm", run: () => switchPageView("home", "practice-section") },
-                    { ico: "📝", t: "Test", sub: "Bölüm", run: () => switchPageView("home", "quiz-section") }
+                    { group: "pages", ico: "🏠", t: "Ana Sayfa", sub: "Sayfa", run: () => switchPageView("home") },
+                    { group: "pages", ico: "📅", t: "Sınav Takvimi", sub: "Sayfa", run: () => switchPageView("exams") },
+                    { group: "pages", ico: "🎓", t: "Sınava Hazırlık", sub: "Final sayfası", run: () => switchPageView("prep") },
+                    { group: "pages", ico: "🧩", t: "Kod Pratiği", sub: "Bölüm", run: () => switchPageView("home", "practice-section") },
+                    { group: "pages", ico: "📝", t: "Test", sub: "Bölüm", run: () => switchPageView("home", "quiz-section") }
                 ];
-                getLessons(state.userName).forEach((l) => items.push({ ico: "📘", t: `${l.order}. ${l.title}`, sub: l.tag, hay: l.summary, run: () => goToLesson(l.id) }));
-                EXAM_SCHEDULE.forEach((x) => items.push({ ico: "⏰", t: `${x.course} • ${x.examType}`, sub: formatTurkishExamDate(new Date(x.dateISO)), run: () => switchPageView("exams") }));
-                nb.notes.forEach((n) => items.push({ ico: "🗒️", t: n.title || "Yeni not", sub: "Notlarım", hay: (n.html || ""), run: () => { nb.active = n.id; saveNb(); renderNb(); toggleNotes(false); } }));
+                getLessons(state.userName).forEach((l) => items.push({ group: "lessons", ico: "📘", t: `${l.order}. ${l.title}`, sub: l.tag, hay: l.summary, run: () => goToLesson(l.id) }));
+                EXAM_SCHEDULE.forEach((x) => items.push({ group: "exams", ico: "⏰", t: `${x.course} • ${x.examType}`, sub: formatTurkishExamDate(new Date(x.dateISO)), run: () => switchPageView("exams") }));
+                nb.notes.forEach((n) => items.push({ group: "notes", ico: "🗒️", t: n.title || "Yeni not", sub: "Notlarım", hay: (n.html || ""), run: () => { nb.active = n.id; saveNb(); renderNb(); toggleNotes(false); } }));
                 return items;
             };
             const drawPalette = () => {
@@ -8710,17 +8817,48 @@ if (durum == "Aktif")
                 pSel = Math.min(pSel, Math.max(0, pItems.length - 1));
                 pList.innerHTML = pItems.length ? pItems.map((x, i) => `<div data-i="${i}" class="${i === pSel ? "sel " : ""}flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer hover:bg-white/5"><span>${x.ico}</span><div class="min-w-0"><div class="text-sm font-semibold t-primary truncate">${escapeHtml(x.t)}</div><div class="text-[11px] t-muted truncate">${escapeHtml(x.sub)}</div></div></div>`).join("") : `<div class="p-4 text-xs t-muted">Sonuç bulunamadı.</div>`;
             };
-            const openPal = () => { pal.classList.remove("hidden"); pal.classList.add("flex"); pIn.value = ""; pSel = 0; drawPalette(); pIn.focus(); };
-            const closePal = () => { pal.classList.add("hidden"); pal.classList.remove("flex"); };
-            const runSel = () => { const it = pItems[pSel]; if (it) { closePal(); it.run(); } };
+            const closePal = (restoreFocus = true) => {
+                if (pal.classList.contains("hidden")) return;
+                pal.classList.add("hidden");
+                pal.classList.remove("search-open");
+                if (unmountSearch) { unmountSearch(); unmountSearch = null; }
+                if (restoreFocus && previousSearchFocus?.isConnected) previousSearchFocus.focus({ preventScroll:true });
+                previousSearchFocus = null;
+            };
+            const openPal = () => {
+                if (!pal.classList.contains("hidden")) { (glassHost.hidden ? pIn : glassHost.querySelector("input"))?.focus(); return; }
+                previousSearchFocus = document.activeElement;
+                pal.classList.remove("hidden");
+                pal.classList.add("search-open");
+                const useGlass = !state.simpleMode && !!window.ktuGlassSearch;
+                glassHost.hidden = !useGlass; fallbackHost.hidden = useGlass;
+                if (useGlass) {
+                    const items = buildItems();
+                    unmountSearch = window.ktuGlassSearch.mount(glassHost, items, index => {
+                        const item = items[index];
+                        if (item) { closePal(false); item.run(); }
+                    }, () => closePal());
+                } else {
+                    pIn.value = ""; pSel = 0; drawPalette(); pIn.focus();
+                }
+            };
+            const runSel = () => { const it = pItems[pSel]; if (it) { closePal(false); it.run(); } };
+            pal.querySelector("#palette-close").addEventListener("click", () => closePal());
             pIn.addEventListener("input", () => { pSel = 0; drawPalette(); });
             pIn.addEventListener("keydown", (e) => {
-                if (e.key === "ArrowDown") { e.preventDefault(); pSel = Math.min(pSel + 1, pItems.length - 1); drawPalette(); }
-                else if (e.key === "ArrowUp") { e.preventDefault(); pSel = Math.max(pSel - 1, 0); drawPalette(); }
+                if (e.key === "ArrowDown") { e.preventDefault(); pSel = Math.max(0, Math.min(pSel + 1, pItems.length - 1)); drawPalette(); pList.querySelector(".sel")?.scrollIntoView({block:"nearest"}); }
+                else if (e.key === "ArrowUp") { e.preventDefault(); pSel = Math.max(pSel - 1, 0); drawPalette(); pList.querySelector(".sel")?.scrollIntoView({block:"nearest"}); }
                 else if (e.key === "Enter") { e.preventDefault(); runSel(); }
             });
             pList.addEventListener("click", (e) => { const r = e.target.closest("[data-i]"); if (r) { pSel = +r.dataset.i; runSel(); } });
             pal.addEventListener("mousedown", (e) => { if (e.target === pal) closePal(); });
+            pal.addEventListener("keydown", e => {
+                if (e.key !== "Tab" || e.defaultPrevented) return;
+                const focusable = [...pal.querySelectorAll("input,button,[tabindex]")].filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length && !el.closest("[hidden],[aria-hidden=true]"));
+                const first = focusable[0], last = focusable.at(-1);
+                if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
+                else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
+            });
             document.getElementById("search-btn").addEventListener("click", openPal);
             document.addEventListener("keydown", (e) => {
                 if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openPal(); }

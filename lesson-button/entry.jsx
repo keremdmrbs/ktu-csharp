@@ -6,6 +6,8 @@ import { createRoot } from 'react-dom/client'
 
 import './site-glass.jsx'
 import './theme-sweep.js'
+import './mobile-tab-bar.jsx'
+import './search.jsx'
 
 import { GlassActionButton } from './.lg-src/src/components/liquid-glass/glass-action-button'
 
