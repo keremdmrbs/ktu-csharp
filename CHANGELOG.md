@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.11.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.10.0...v1.11.0) (2026-12-27)
+
+
+### Features
+
+* enhance GitHub button with star invitation and animated effects ([dd3d4c2](https://github.com/keremdmrbs/ktu-csharp/commit/dd3d4c269270df84af04b1ef95e403305bb8b23c))
+* implement GitHub star feedback animation and sync mobile dock height ([db6672b](https://github.com/keremdmrbs/ktu-csharp/commit/db6672b070f0c6c53cba979838003d2ee848d88c))
+
 ## [1.10.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.9.0...v1.10.0) (2026-12-27)
 
 
