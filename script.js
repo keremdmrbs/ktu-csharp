@@ -2459,92 +2459,7 @@ class Program
             { id: "w5", label: "5. Hafta" }
         ];
 
-        const BUILTIN_NOTIFICATIONS = [
-            {
-                id: "notif-2026-12-26-webui-18-liquid-colors",
-                badgeTitle: "WEB UI 18",
-                category: "Tema özelleştirme",
-                title: "Liquid Glass renk paleti genişletildi",
-                date: "26 Aralık 2026",
-                items: [
-                    "Liquid Glass temasına kırmızı, sarı ve indigo dahil yeni hazır vurgu renkleri eklendi.",
-                    "Tema rengini Özelleştir panelinden seçebilir veya WEB UI 18 duyurusundaki kaydırmalı geçişle hemen uygulayabilirsin.",
-                    "Vurgu renkleri üst ve alt KTÜ logolarına ve Liquid Glass geçiş efektlerine uyum sağlar."
-                ]
-            },
-            {
-                id: "notif-2026-12-22-final-prep-added-v2",
-                badgeTitle: "Sınava Hazırlık",
-                category: "Yeni Bölüm",
-                title: "Sınava Hazırlık sayfası eklendi",
-                date: "22 Aralık 2026",
-                items: [
-                    "Güz dönemi dersleri tamamlandı. Final sınavına hazırlanman için ayrı bir çalışma alanı eklendi.",
-                    "10 kapsamlı C# kod görevi ve kolay, orta, zor derecelerine ayrılmış 53 test sorusu seni bekliyor.",
-                    "Kod taslakların ve test yanıtların bu cihazda otomatik olarak saklanır."
-                ]
-            },
-            {
-                id: "notif-2026-12-12-webui-17",
-                badgeTitle: "WEB UI 17",
-                category: "Yenilikler",
-                title: "WEB UI 17: Liquid Glass teması ve bol animasyon",
-                date: "12 Aralık 2026",
-                items: [
-                    "Liquid Glass artık sitenin varsayılan teması: gerçek sıvı cam yüzeyler, ince çizgili çerçeveler ve yepyeni sayfa düzeni.",
-                    "Koyu/açık geçişi bastığın yerden yayılan bir dalgayla değişir; sekmelerde kayan cam mercek kullanılır.",
-                    "Lisans girişi, isim ekranı, tanıtım rehberi ve uyarı pencereleri de bu temaya uygun ve animasyonlu.",
-                    "Temayı kullanmıyorsan açılan duyuruda kaydırarak deneyebilirsin; Özelleştir → Özel tema bölümünden istediğin an eski temana dönebilirsin."
-                ]
-            },
-            {
-                id: "notif-2026-12-08-webui-16",
-                badgeTitle: "WEB UI 16",
-                category: "Yenilikler",
-                title: "WEB UI 16: Yanlışlarım, Hatayı Bul ve Flashcard",
-                date: "08 Aralık 2026",
-                items: [
-                    "Yanlışlarım: testte yanlış yaptığın sorular tek listede toplanır, doğru çözdükçe listeden düşer.",
-                    "Hatayı Bul: her haftanın kodlarında hatalı satırı bulduğun yeni alıştırmalar eklendi.",
-                    "Flashcard: tüm haftalar veya seçtiğin haftalar için kartlarla hızlı tekrar yap.",
-                    "Üst menüdeki Test başlığı artık açılır menü; yeni araçlar bu başlığın altında."
-                ]
-            },
-            {
-                id: "notif-2026-12-03-real-exam-calendar",
-                badgeTitle: "Sınav Takvimi",
-                category: "Takvim Güncellendi",
-                title: "2026–2027 Güz Resmi Sınav Programı Eklendi",
-                date: "03 Aralık 2026",
-                items: [
-                    "KTÜ Trabzon MYO 1. Sınıf 8 dersin Ara Sınav, Özür, Yarıyıl Sonu ve Bütünleme tarihleri işlendi.",
-                    "Ana sayfadaki Programlamanın Temelleri sayacı yaklaşan Yarıyıl Sonu (05 Ocak 2027) sınavına bağlandı.",
-                    "Sınav Takvimi sayfasına sınav türü filtreleri ve resmi mezuniyet sınavı notları eklendi."
-                ]
-            },
-            {
-                id: "notif-2026-12-02-exam-system",
-                badgeTitle: "Yenilikler",
-                category: "Yenilikler",
-                title: "Canlı Sayaç, Bildirim Merkezi ve Akıllı Uyarılar",
-                date: "02 Aralık 2026",
-                items: [
-                    "Yeni hafta eklendiğinde önceki haftalarda eksiği olanları uyaran akıllı pencere eklendi.",
-                    "Üst menüye güncelleme bildirimlerini gösteren Bildirim Merkezi eklendi."
-                ]
-            },
-            {
-                id: "notif-2026-12-01-lessons-v1",
-                badgeTitle: "Ders Güncellemesi",
-                category: "Notlar Güncellendi",
-                title: "1. ve 2. Hafta C# Ders Notları & Misafir Önizleme",
-                date: "01 Aralık 2026",
-                items: [
-                    "Sabitler, veri tipleri, operatörler, if-else, switch-case ve ternary operatörü dahil 7 modül eklendi.",
-                    "Canlı üçgen ve gün simülatörleri ile 6 soruluk pekiştirme testi aktif edildi."
-                ]
-            }
-        ];
+        const BUILTIN_NOTIFICATIONS = [];
         let SITE_NOTIFICATIONS = BUILTIN_NOTIFICATIONS;
 
         // KTÜ Trabzon MYO Bilgisayar Programcılığı 1. Sınıf — 2026-2027 Güz Sınav Takvimi
@@ -4729,8 +4644,13 @@ if (durum == "Aktif")
                 btn.classList.add("bg-white/5", "t-secondary");
                 btnLabel.classList.add("hidden");
                 btnDot.classList.add("hidden");
-                subStatus.textContent = "Tüm güncellemeler okundu";
+                subStatus.textContent = SITE_NOTIFICATIONS.length > 0 ? "Tüm güncellemeler okundu" : "Henüz yeni bildirim yok";
                 markAllBtn.classList.add("hidden");
+            }
+
+            if (SITE_NOTIFICATIONS.length === 0) {
+                listEl.innerHTML = `<div class="py-8 px-4 text-center text-xs t-muted">Henüz yayınlanmış bir bildirim bulunmuyor.</div>`;
+                return;
             }
 
             listEl.innerHTML = SITE_NOTIFICATIONS.map(n => {
@@ -6064,16 +5984,7 @@ if (durum == "Aktif")
                         items: Array.isArray(x.items) ? x.items : []
                     };
                 });
-                // Sınava Hazırlık duyurusu dosyanın yerleşik bildirimi olarak daima korunur.
-                // Firestore'da başka bildirimler olsa bile bu duyuru bulut listesinin
-                // tamamıyla ezilmez; tüm ziyaretçiler bildirim merkezinde görür.
-                const finalPrepNotification = BUILTIN_NOTIFICATIONS.find(n => n.id === "notif-2026-12-22-final-prep-added-v2");
-                const incomingNotifications = snap.empty
-                    ? BUILTIN_NOTIFICATIONS
-                    : [
-                        ...(finalPrepNotification ? [finalPrepNotification] : []),
-                        ...cloudNotifications.filter(n => !finalPrepNotification || (n.id !== finalPrepNotification.id && n.title !== finalPrepNotification.title))
-                    ];
+                const incomingNotifications = cloudNotifications;
                 if (knownNotificationIds && incomingNotifications.some(n => !knownNotificationIds.has(n.id) && !state.readNotifications.includes(n.id))) {
                     playInterfaceSound("notification");
                 }
@@ -6508,7 +6419,7 @@ if (durum == "Aktif")
                 <div class="flex items-start justify-between gap-3 p-3 rounded-xl bg-black/30 text-xs">
                   <div><div class="font-semibold text-white">${escapeHtml(n.title)}</div><div class="text-slate-400">${escapeHtml(n.category)} • ${escapeHtml(n.date)}</div></div>
                   <button data-act="notif-del" data-id="${escapeHtml(n.id)}" class="${BT}bg-rose-500/20 text-rose-300 shrink-0">Sil</button>
-                </div>`).join("") : `<p class="text-xs text-slate-400">Buluttaki bildirim yok. Site şu an dosyadaki yerleşik bildirimleri gösteriyor.</p>`;
+                </div>`).join("") : `<p class="text-xs text-slate-400">Henüz yayınlanmış bildirim yok.</p>`;
         }
 
         function renderAdminExams() {
