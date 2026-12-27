@@ -35,6 +35,14 @@ writeFileSync(engineFile, engineSource
     .replace(scopeSelector, scopeSelector + ', [data-ktu-glass-scope]')
     .replace(engineGetter, engineGetter + '\n  if (typeof window !== "undefined" && (window as Window & { ktuWebGL2?: { available: boolean } }).ktuWebGL2?.available === false) return null'))
 
+// A cached lens picture cannot survive a hidden → visible transition.
+const layerFile = '.lg-src/src/components/liquid-glass/glass-layer.tsx'
+const layerSource = readFileSync(layerFile, 'utf8')
+const viewVisibility = '      view.visible = entry.isIntersecting'
+if (!layerSource.includes(viewVisibility)) throw new Error('Cam görünürlük yama noktası bulunamadı')
+writeFileSync(layerFile, layerSource.replace(viewVisibility,
+    '      if (view.visible !== entry.isIntersecting) { page.stale = true; view.repaint = true }\n' + viewVisibility))
+
 await esbuild.build({
     entryPoints: ['entry.jsx'],
     bundle: true,

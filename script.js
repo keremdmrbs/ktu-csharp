@@ -5,6 +5,7 @@
 
 import { DEFAULT_LIQUID_BLUR, DEFAULT_LIQUID_TRANSPARENCY, MIN_LIQUID_BLUR, MAX_LIQUID_BLUR, MIN_LIQUID_TRANSPARENCY, normalizeLiquidBlur, normalizeLiquidTransparency, liquidTint, liquidBlur } from "./liquid-appearance.js";
 import { hasPracticeValidator, validatePracticeCode, validateFinalPrepCode } from "./practice-validation.js";
+import { syncLiquidColorPicker } from "./liquid-color-picker.js";
 
 let OFFICIAL_COURSE_EXAMS = [];
 let WEEKLY_QUIZ_QUESTIONS = {};
@@ -2793,13 +2794,13 @@ if (durum == "Aktif")
                 guestBannerText.classList.replace("text-amber-200", "text-sky-200");
                 guestBannerIcon.classList.replace("text-amber-400", "text-sky-400");
                 bannerActivateButton.classList.replace("bg-amber-400", "bg-sky-400");
-                bannerActivateButton.textContent = "Tam Lisans Al";
+                document.getElementById("banner-activate-label").textContent = "Tam Lisans Al";
 
                 drawerPill.className = "text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/35 text-sky-300";
                 drawerPill.textContent = "Deneme Modu";
                 drawerDesc.textContent = "Deneme erişiminde yalnızca 1. haftanın 1. dersi, kod görevleri ve testleri açıktır.";
                 drawerBtn.classList.remove("hidden");
-                drawerBtn.textContent = "Tam Lisans Al";
+                document.getElementById("drawer-activate-label").textContent = "Tam Lisans Al";
                 googleLinkBtn.classList.add("hidden");
                 nameBlock.classList.add("hidden");
                 resetBlock.classList.add("hidden");
@@ -2819,7 +2820,7 @@ if (durum == "Aktif")
                 drawerPill.textContent = `Geçici Lisans • ${remText}`;
                 drawerDesc.textContent = `Sınıf geçici lisansıyla giriş yaptın. Kalan erişim süren: ${remH} saat ${remM} dakika. Süre dolduğunda anahtar devre dışı kalır.`;
                 drawerBtn.classList.remove("hidden");
-                drawerBtn.textContent = "Kalıcı Anahtar Gir";
+                document.getElementById("drawer-activate-label").textContent = "Kalıcı Anahtar Gir";
                 googleLinkBtn.classList.add("hidden");
                 nameBlock.classList.remove("hidden");
                 resetBlock.classList.remove("hidden");
@@ -2851,13 +2852,14 @@ if (durum == "Aktif")
                 guestBannerText.classList.replace("text-sky-200", "text-amber-200");
                 guestBannerIcon.classList.replace("text-sky-400", "text-amber-400");
                 bannerActivateButton.classList.replace("bg-sky-400", "bg-amber-400");
-                bannerActivateButton.textContent = "Lisans Anahtarını Aktifleştir";
+                document.getElementById("banner-activate-label").textContent = "Lisans Anahtarını Aktifleştir";
                 guestBanner.classList.remove("hidden");
 
                 drawerPill.className = "text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300";
                 drawerPill.textContent = "Misafir Modu";
                 drawerDesc.textContent = "Şu an önizleme modundasın. Ders notlarını, kod pratiğini ve test sorularını açmak için lisans anahtarını gir.";
                 drawerBtn.classList.remove("hidden");
+                document.getElementById("drawer-activate-label").textContent = "Lisans Anahtarını Aktifleştir";
                 googleLinkBtn.classList.add("hidden");
                 nameBlock.classList.add("hidden");
                 resetBlock.classList.add("hidden");
@@ -3276,7 +3278,7 @@ if (durum == "Aktif")
             document.querySelectorAll(".jellykit-mini-preview").forEach((el) => { el.dataset.mode = state.jellykitMode; });
             document.querySelectorAll(".lg-mini").forEach((el) => { el.dataset.mode = state.liquidMode; });
             const liquidAccentInput = document.getElementById("liquid-accent-input");
-            if (liquidAccentInput) liquidAccentInput.value = normalizeLiquidAccent(state.liquidAccent);
+            if (liquidAccentInput) { liquidAccentInput.value = normalizeLiquidAccent(state.liquidAccent); syncLiquidColorPicker(liquidAccentInput); }
             document.querySelectorAll("[data-liquid-accent]").forEach((btn) => {
                 btn.classList.toggle("is-active", normalizeLiquidAccent(btn.dataset.liquidAccent) === normalizeLiquidAccent(state.liquidAccent));
                 btn.setAttribute("aria-pressed", String(normalizeLiquidAccent(btn.dataset.liquidAccent) === normalizeLiquidAccent(state.liquidAccent)));
@@ -7143,7 +7145,7 @@ if (durum == "Aktif")
                 layer.style.setProperty("--c-brand-rgb", hexToRgbString(selectedColor));
                 layer.style.setProperty("--c-brand2", mixHex(selectedColor, "#ffffff", 0.42));
                 const input = document.getElementById("lg18-color-input");
-                if (input) input.value = selectedColor;
+                if (input) { input.value = selectedColor; syncLiquidColorPicker(input); }
                 document.querySelectorAll("[data-lg18-accent]").forEach((button) => {
                     const active = normalizeLiquidAccent(button.dataset.lg18Accent) === selectedColor;
                     button.setAttribute("aria-pressed", String(active));

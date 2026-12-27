@@ -56,7 +56,7 @@
          1. GÜVENLİK ANAHTARI & MİSAFİR GİRİŞİ EKRANI
          ========================================================================= -->
     <div id="key-modal" data-ktu-glass-scope class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xl transition-opacity duration-500">
-        <div id="key-card" class="liquid-glass-strong w-full max-w-md rounded-3xl p-7 sm:p-8 space-y-6 animate-fade-up">
+        <div id="key-card" data-ktu-glass-backdrop class="liquid-glass-strong w-full max-w-md rounded-3xl p-7 sm:p-8 space-y-6 animate-fade-up">
             <div class="flex items-center justify-between">
                 <div class="w-12 h-12 rounded-2xl accent-soft flex items-center justify-center">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
@@ -214,8 +214,8 @@
     <!-- =========================================================================
          2. İSİM GİRME EKRANI (Lisanslı İlk Girişte Kişiselleştirme)
          ========================================================================= -->
-    <div id="welcome-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-xl">
-        <div class="liquid-glass-strong w-full max-w-md rounded-3xl p-7 sm:p-8 space-y-6 animate-fade-up">
+    <div id="welcome-modal" data-ktu-glass-scope class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-xl">
+        <div data-ktu-glass-backdrop class="liquid-glass-strong w-full max-w-md rounded-3xl p-7 sm:p-8 space-y-6 animate-fade-up">
             <div class="w-12 h-12 rounded-2xl accent-soft flex items-center justify-center">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
@@ -248,7 +248,7 @@
          ========================================================================= -->
     <!-- WEB UI 14 — Kısa ilk giriş rehberi: turun sonunda kişisel karşılama -->
     <div id="onboarding-modal" data-ktu-glass-scope class="fixed inset-0 z-[170] hidden items-center justify-center p-4 bg-black/75 backdrop-blur-xl">
-        <div class="onboarding-card liquid-glass-strong w-full max-w-xl rounded-[2rem] p-6 sm:p-8 animate-fade-up">
+        <div data-ktu-glass-backdrop class="onboarding-card liquid-glass-strong w-full max-w-xl rounded-[2rem] p-6 sm:p-8 animate-fade-up">
             <section data-onboard-panel="ready" class="hidden space-y-5 text-center">
                 <div class="ready-mark mx-auto w-20 h-20 rounded-full flex items-center justify-center">
                     <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.2 4.2L19 7"/></svg>
@@ -276,7 +276,7 @@
     <div id="tour-overlay" data-ktu-glass-scope class="fixed inset-0 z-[180] hidden" aria-live="polite">
         <div id="tour-dim"></div>
         <div id="tour-outline" aria-hidden="true"></div>
-        <div id="tour-tip" class="liquid-glass-strong rounded-3xl p-5 sm:p-6">
+        <div id="tour-tip" data-ktu-glass-backdrop class="liquid-glass-strong rounded-3xl p-5 sm:p-6">
             <div class="flex items-center justify-between gap-3 mb-3">
                 <span id="tour-count" class="text-[10px] uppercase tracking-[.18em] accent-text font-bold">Adım 1 / 4</span>
                 <button id="tour-skip-btn" type="button" class="text-[11px] t-muted hover:t-primary cursor-pointer">Turu atla</button>
@@ -344,7 +344,7 @@
          3. ÖZELLEŞTİRME ÇEKMECESİ (Sağ Panel)
          ========================================================================= -->
     <div id="settings-backdrop" class="fixed inset-0 z-40 hidden bg-black/45 backdrop-blur-sm transition-opacity"></div>
-    <aside id="settings-drawer" data-ktu-glass-scope class="fixed top-0 right-0 z-50 h-full w-full max-w-sm liquid-glass-strong translate-x-full transition-transform duration-300 ease-out flex flex-col">
+    <aside id="settings-drawer" data-ktu-glass-scope data-ktu-glass-backdrop class="fixed top-0 right-0 z-50 h-full w-full max-w-sm liquid-glass-strong translate-x-full transition-transform duration-300 ease-out flex flex-col">
         <div class="p-6 border-b border-white/10 flex items-center justify-between">
             <div>
                 <h3 class="text-lg font-semibold t-primary">Görünüm ve Ayarlar</h3>
@@ -366,7 +366,7 @@
                 </div>
                 <p id="drawer-license-desc" class="text-xs t-secondary leading-relaxed"></p>
                 <button id="drawer-activate-btn" type="button" class="hidden accent-btn w-full py-2.5 px-4 rounded-xl text-xs cursor-pointer">
-                    Lisans Anahtarını Aktifleştir
+                    <span id="drawer-activate-label">Lisans Anahtarını Aktifleştir</span>
                 </button>
                 <button
                     id="link-license-google-btn"
@@ -1121,7 +1121,7 @@
                     <span><strong id="guest-banner-title">Misafir Önizleme Modundasın:</strong> <span id="guest-banner-description">Site arayüzünü inceleyebilirsin ancak ders notları ve sorular kilitlidir.</span></span>
                 </div>
                 <button id="banner-activate-btn" type="button" class="px-3.5 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-semibold text-xs hover:brightness-110 transition cursor-pointer">
-                    Lisans Anahtarını Aktifleştir
+                    <span id="banner-activate-label">Lisans Anahtarını Aktifleştir</span>
                 </button>
             </div>
         </div>
