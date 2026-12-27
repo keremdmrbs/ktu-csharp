@@ -12,10 +12,31 @@ let FLASHCARDS = {};
 let PRACTICE_TASKS = {};
 let COURSE_LESSONS = [];
 let licenseVerified = false;
+let contentLoading = false;
 let demoMode = false;
 const DEMO_WEEK_ID = "w1-2";
 let cloudExamCourses = null;
 let storedLicenseVerificationId = 0;
+
+/* From Uiverse.io by david-mohseni - https://uiverse.io/david-mohseni/yellow-cat-24
+   MIT License, Copyright (c) david-mohseni (David Mohseni) */
+function buildUiverseCatLoaderHtml(extraClass = "") {
+    return `<div class="uiverse-cat-loader${extraClass ? ` ${extraClass}` : ""}" aria-hidden="true">` +
+        `<div class="ucl-bar1"></div><div class="ucl-bar2"></div><div class="ucl-bar3"></div><div class="ucl-bar4"></div>` +
+        `<div class="ucl-bar5"></div><div class="ucl-bar6"></div><div class="ucl-bar7"></div><div class="ucl-bar8"></div>` +
+        `<div class="ucl-bar9"></div><div class="ucl-bar10"></div><div class="ucl-bar11"></div><div class="ucl-bar12"></div>` +
+        `</div>`;
+}
+
+function buildContentLoadingCardHtml(title, subtitle = "Lisans doğrulanıyor ve güncel ders notları hazırlanıyor.", wrapperClass = "liquid-glass rounded-3xl p-8 sm:p-10") {
+    return `<div class="${wrapperClass} flex flex-col items-center justify-center text-center gap-4" role="status" aria-live="polite">` +
+        buildUiverseCatLoaderHtml() +
+        `<div class="space-y-1">` +
+            `<div class="text-sm sm:text-base font-semibold t-primary">${title}</div>` +
+            `<p class="text-xs t-muted">${subtitle}</p>` +
+        `</div>` +
+    `</div>`;
+}
 
 (()=>{var _1=Object.create;var cc=Object.defineProperty;var B1=Object.getOwnPropertyDescriptor;var O1=Object.getOwnPropertyNames;var U1=Object.getPrototypeOf,N1=Object.prototype.hasOwnProperty;var G1=(e,t,n)=>t in e?cc(e,t,{enumerable:!0,configurable:!0,writable:!0,value:n}):e[t]=n;var za=(e,t)=>()=>{try{return t||e((t={exports:{}}).exports,t),t.exports}catch(n){throw t=0,n}};var k1=(e,t,n,a)=>{if(t&&typeof t=="object"||typeof t=="function")for(let l of O1(t))!N1.call(e,l)&&l!==n&&cc(e,l,{get:()=>t[l],enumerable:!(a=B1(t,l))||a.enumerable});return e};var Fn=(e,t,n)=>(n=e!=null?_1(U1(e)):{},k1(t||!e||!e.__esModule?cc(n,"default",{value:e,enumerable:!0}):n,e));var Dt=(e,t,n)=>G1(e,typeof t!="symbol"?t+"":t,n);var Xh=za(Mt=>{"use strict";/**
  * @license React
@@ -3370,6 +3391,16 @@ if (durum == "Aktif")
             const lessons = getVisibleLessons();
             const isGuest = !state.authorized;
 
+            if (!isGuest && !lessons.length && contentLoading && !licenseVerified) {
+                container.innerHTML = buildContentLoadingCardHtml("Ders içerikleri yükleniyor...");
+                renderFavorites();
+                const countEl = document.getElementById("lessons-week-count");
+                if (countEl) countEl.textContent = "İçerikler yükleniyor...";
+                updateResumeHook();
+                updateIosStatusAndIsland();
+                return;
+            }
+
             if (state.mobileUiMode && lessons.length) {
                 const wkKey = getActiveWeekId();
                 if (mobileAccordionWeekKey !== wkKey) {
@@ -3740,11 +3771,12 @@ if (durum == "Aktif")
             }
 
             const done = validDone;
-            const pct = Math.round((done / total) * 100);
+            const isInitialLoading = contentLoading && !licenseVerified && total === 0;
+            const pct = total > 0 ? Math.round((done / total) * 100) : 0;
 
-            document.getElementById("progress-percent").textContent = `${pct}%`;
+            document.getElementById("progress-percent").textContent = isInitialLoading ? "..." : `${pct}%`;
             document.getElementById("progress-bar-fill").style.width = `${pct}%`;
-            document.getElementById("progress-count-badge").textContent = `${done} / ${total} Konu`;
+            document.getElementById("progress-count-badge").textContent = isInitialLoading ? "Yükleniyor..." : `${done} / ${total} Konu`;
             footnote.textContent = "İlerlemen bu cihazda otomatik olarak kaydedilir.";
 
             const answeredCount = Object.keys(quizAnswers).length;
@@ -3895,6 +3927,10 @@ if (durum == "Aktif")
             }
 
             if (!questions.length) {
+                if (state.authorized && contentLoading && !licenseVerified) {
+                    container.innerHTML = buildContentLoadingCardHtml("Test soruları yükleniyor...", "Seçili haftanın pekiştirme soruları hazırlanıyor.", "p-7 rounded-2xl bg-white/5 border border-white/10");
+                    return;
+                }
                 container.innerHTML = `<div class="p-5 rounded-2xl bg-white/5 border border-white/10 text-sm t-secondary">${escapeHtml(weekLabel)} için test soruları henüz eklenmedi.</div>`;
                 return;
             }
@@ -4481,6 +4517,10 @@ if (durum == "Aktif")
             });
 
             if (filtered.length === 0) {
+                if (state.authorized && contentLoading && !licenseVerified && EXAM_SCHEDULE.length === 0) {
+                    listEl.innerHTML = buildContentLoadingCardHtml("Sınav takvimi yükleniyor...", "Güncel sınav tarihleri hazırlanıyor.", "sm:col-span-2 liquid-glass rounded-3xl p-8 sm:p-10");
+                    return;
+                }
                 listEl.innerHTML = `
                     <div class="sm:col-span-2 liquid-glass rounded-3xl p-8 text-center text-sm t-muted">
                         Bu filtrede görüntülenecek sınav bulunmuyor.
@@ -5697,6 +5737,7 @@ if (durum == "Aktif")
             storedLicenseVerificationId++;
             stopLicenseWatch();
             licenseVerified = false;
+            contentLoading = false;
             demoMode = false;
             state.demoMode = false;
             state.authorized = false;
@@ -5725,6 +5766,7 @@ if (durum == "Aktif")
             storedLicenseVerificationId++;
             stopLicenseWatch();
             licenseVerified = false;
+            contentLoading = false;
             demoMode = false;
             state.demoMode = false;
             // Keep persisted license data so it can be restored after the IP ban expires.
@@ -5735,8 +5777,12 @@ if (durum == "Aktif")
         }
 
         async function restoreStoredLicense() {
-            if (!state.authorized) return;
+            if (!state.authorized) {
+                contentLoading = false;
+                return;
+            }
             const verificationId = ++storedLicenseVerificationId;
+            contentLoading = true;
             let hash = "";
             try {
                 hash = state.isTempLicense
@@ -5746,6 +5792,7 @@ if (durum == "Aktif")
                 console.warn("Kaydedilmiş lisans bilgisi okunamadı:", error);
             }
             if (!hash) {
+                contentLoading = false;
                 rejectStoredLicense("Lisans doğrulanamadı. Erişim için lisans anahtarını yeniden doğrula.", true);
                 return;
             }
@@ -5756,6 +5803,7 @@ if (durum == "Aktif")
                     deviceId: getDeviceId()
                 });
                 if (verificationId !== storedLicenseVerificationId) return;
+                contentLoading = false;
                 if (!result.ok) {
                     if (result.status === 403) {
                         suspendForIpBan(result.message);
@@ -5776,12 +5824,14 @@ if (durum == "Aktif")
                 }
             } catch (error) {
                 if (verificationId !== storedLicenseVerificationId) return;
+                contentLoading = false;
                 console.error("Kaydedilmiş lisans doğrulanamadı:", error);
                 rejectStoredLicense("Lisans doğrulanamadı. İnternet bağlantını kontrol edip tekrar dene.", false);
                 return;
             }
 
             if (verificationId !== storedLicenseVerificationId) return;
+            contentLoading = false;
             licenseVerified = true;
             state.demoMode = demoMode;
             document.body.classList.remove("content-locked");
@@ -7128,6 +7178,7 @@ if (durum == "Aktif")
 
         document.addEventListener("DOMContentLoaded", () => {
             loadState();
+            if (state.authorized && !licenseVerified) contentLoading = true;
             syncPublishedWeeks();
             refreshAllViews();
             updateDynamicGreeting();
