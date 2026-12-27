@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.1](https://github.com/keremdmrbs/ktu-csharp/compare/v1.13.0...v1.13.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **ui:** resolve QA findings and smooth weekly navigation ([aa1c79d](https://github.com/keremdmrbs/ktu-csharp/commit/aa1c79d0608ba5dab8f4003a94091973fe0e212c))
+
 ## [1.13.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.12.2...v1.13.0) (2026-12-27)
 
 
