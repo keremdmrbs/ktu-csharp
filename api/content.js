@@ -346,7 +346,7 @@ function toTempLicense(hash, data, session) {
     };
 }
 
-async function bindDeviceAccessKey(db, document, deviceId, uid, validKeyHashes) {
+async function bindDeviceAccessKey(db, document, deviceId, uid, validKeyHashes, submittedHash, state) {
     if (!validKeyHashes.has(document.id)) return null;
     const ref = document.ref;
     return db.runTransaction(async (transaction) => {
@@ -357,12 +357,18 @@ async function bindDeviceAccessKey(db, document, deviceId, uid, validKeyHashes) 
             (data.uid && data.uid !== uid)) {
             return null;
         }
-        if (!data.uid) transaction.update(ref, { uid });
+        if (!data.uid) {
+            if (submittedHash !== document.id) {
+                if (state) state.hashMismatch = true;
+                return null;
+            }
+            transaction.update(ref, { uid });
+        }
         return { licenseHash: document.id, isTemp: false, isGoogleLinked: true };
     });
 }
 
-async function bindDeviceTempLicense(db, document, deviceId, uid) {
+async function bindDeviceTempLicense(db, document, deviceId, uid, submittedHash, state) {
     const ref = document.ref;
     return db.runTransaction(async (transaction) => {
         const snapshot = await transaction.get(ref);
@@ -373,6 +379,10 @@ async function bindDeviceTempLicense(db, document, deviceId, uid) {
             return null;
         }
         if (!session.uid) {
+            if (submittedHash !== document.id) {
+                if (state) state.hashMismatch = true;
+                return null;
+            }
             transaction.update(ref, {
                 [`sessions.${deviceId}.uid`]: uid,
                 linkedUids: FieldValue.arrayUnion(uid)
@@ -382,7 +392,7 @@ async function bindDeviceTempLicense(db, document, deviceId, uid) {
     });
 }
 
-async function findAccountLicense(db, uid, deviceId, validKeyHashes) {
+async function findAccountLicense(db, uid, deviceId, validKeyHashes, submittedHash, state) {
     const keysByUid = await db.collection("access_keys").where("uid", "==", uid).get();
     for (const document of keysByUid.docs) {
         const data = document.data();
@@ -402,13 +412,13 @@ async function findAccountLicense(db, uid, deviceId, validKeyHashes) {
 
     const keysByDevice = await db.collection("access_keys").where("deviceId", "==", deviceId).get();
     for (const document of keysByDevice.docs) {
-        const license = await bindDeviceAccessKey(db, document, deviceId, uid, validKeyHashes);
+        const license = await bindDeviceAccessKey(db, document, deviceId, uid, validKeyHashes, submittedHash, state);
         if (license) return license;
     }
 
     const tempKeysByDevice = await db.collection("temp_keys").where("usedDevices", "array-contains", deviceId).get();
     for (const document of tempKeysByDevice.docs) {
-        const license = await bindDeviceTempLicense(db, document, deviceId, uid);
+        const license = await bindDeviceTempLicense(db, document, deviceId, uid, submittedHash, state);
         if (license) return license;
     }
 
@@ -668,9 +678,10 @@ export default async function contentHandler(req, res) {
     }
 
     let accountLicense = null;
+    const lookupState = { hashMismatch: false };
     if (uid) {
         try {
-            accountLicense = await findAccountLicense(db, uid, deviceId, validKeyHashes);
+            accountLicense = await findAccountLicense(db, uid, deviceId, validKeyHashes, submittedHash, lookupState);
         } catch (error) {
             console.error("Google account license lookup failed:", error.code || error.message);
             return res.status(500).json({ error: "Lisans hesabı şu anda doğrulanamıyor." });
@@ -710,6 +721,17 @@ export default async function contentHandler(req, res) {
     }
 
     if (body.accountLookup === true && !hasLicenseKey) {
+        if (!accountLicense && lookupState.hashMismatch) {
+            try {
+                if (!clientIp) clientIp = getClientIp(req);
+                if (!clientIp) return res.status(500).json({ error: "İstemci IP adresi belirlenemedi." });
+                if (!ipHash) ipHash = sha256(clientIp);
+                return await rejectFailedKeyAttempt(db, ipHash, clientIp, res);
+            } catch (error) {
+                console.error("Failed attempt could not be recorded:", error.code || error.message);
+                return res.status(500).json({ error: "İçerik servisi şu anda kullanılamıyor." });
+            }
+        }
         return res.status(404).json({
             error: "Bu Google hesabına veya cihaza bağlı etkin bir lisans bulunamadı.",
             code: "LICENSE_NOT_FOUND"

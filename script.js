@@ -7436,9 +7436,12 @@ if (durum == "Aktif")
                         showToast("Google hesabı doğrulanamadı.", true);
                         return;
                     }
+                    let storedLicenseHash = "";
+                    try { storedLicenseHash = localStorage.getItem(KEYHASH_KEY) || ""; } catch (e) {}
                     const result = await requestContentApi({
                         accountLookup: true,
-                        deviceId: getDeviceId()
+                        deviceId: getDeviceId(),
+                        ...(storedLicenseHash ? { licenseHash: storedLicenseHash } : {})
                     });
                     if (!result.ok) {
                         if (result.status === 404) {
