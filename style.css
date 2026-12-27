@@ -3993,13 +3993,13 @@ html[data-pack="liquid"]:not(.light):not(.simple-mode) #key-submit-btn[data-ktu-
 .ktu-color-controls { display:grid; gap:8px; margin-top:13px; }
 .ktu-color-controls label { display:grid; gap:3px; font-size:11px; color:var(--cp-muted); }
 .ktu-color-pair { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
-#ktu-color-dialog input[type=range] { width:100%; margin:0; height:24px; padding:0; appearance:none; -webkit-appearance:none; background:transparent; cursor:pointer; }
-#ktu-color-dialog input[type=range]::-webkit-slider-runnable-track { height:9px; border-radius:99px; background:color-mix(in srgb,var(--picker-color) 60%,var(--cp-chip)); box-shadow:inset 0 0 0 1px var(--cp-line); }
-#ktu-color-dialog input[type=range]::-moz-range-track { height:9px; border-radius:99px; background:color-mix(in srgb,var(--picker-color) 60%,var(--cp-chip)); }
-#ktu-color-dialog input.ktu-color-hue[type=range]::-webkit-slider-runnable-track { background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00); }
-#ktu-color-dialog input.ktu-color-hue[type=range]::-moz-range-track { background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00); }
-#ktu-color-dialog input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:22px; height:18px; margin-top:-4.5px; border-radius:999px; border:1px solid #fff9; background:linear-gradient(150deg,#fff,#c7ceda); box-shadow:0 2px 5px #0006,inset 0 1px 0 #fff; }
-#ktu-color-dialog input[type=range]::-moz-range-thumb { width:22px; height:18px; border-radius:999px; border:1px solid #fff9; background:linear-gradient(150deg,#fff,#c7ceda); box-shadow:0 2px 5px #0006; }
+#ktu-color-dialog input[data-hsv][type=range] { width:100%; margin:0; height:24px; padding:0; appearance:none; -webkit-appearance:none; background:transparent; cursor:pointer; }
+#ktu-color-dialog input[data-hsv][type=range]::-webkit-slider-runnable-track { height:9px; border-radius:99px; background:color-mix(in srgb,var(--picker-color) 60%,var(--cp-chip)); box-shadow:inset 0 0 0 1px var(--cp-line); }
+#ktu-color-dialog input[data-hsv][type=range]::-moz-range-track { height:9px; border-radius:99px; background:color-mix(in srgb,var(--picker-color) 60%,var(--cp-chip)); }
+#ktu-color-dialog input.ktu-color-hue[data-hsv][type=range]::-webkit-slider-runnable-track { background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00); }
+#ktu-color-dialog input.ktu-color-hue[data-hsv][type=range]::-moz-range-track { background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00); }
+#ktu-color-dialog input[data-hsv][type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:22px; height:18px; margin-top:-4.5px; border-radius:999px; border:1px solid #fff9; background:linear-gradient(150deg,#fff,#c7ceda); box-shadow:0 2px 5px #0006,inset 0 1px 0 #fff; }
+#ktu-color-dialog input[data-hsv][type=range]::-moz-range-thumb { width:22px; height:18px; border-radius:999px; border:1px solid #fff9; background:linear-gradient(150deg,#fff,#c7ceda); box-shadow:0 2px 5px #0006; }
 .ktu-color-hex-row { margin-top:10px; padding:5px 8px 5px 13px; border:1px solid var(--cp-line); background:var(--cp-chip); border-radius:999px; }
 .ktu-color-hex-row label { font:11px ui-monospace,monospace; color:var(--cp-muted); }
 #ktu-color-hex { flex:1; min-width:0; font:13px ui-monospace,monospace; padding:5px; border:0!important; outline-offset:2px; background:transparent!important; color:var(--cp-fg); }
@@ -4045,3 +4045,70 @@ html[data-pack="liquid"].light #drawer-activate-btn[data-ktu-glass]:not([data-gl
     background:#141820!important; color:#f2f4f8!important;
 }
 html[data-pack="liquid"] #drawer-activate-btn[data-ktu-glass]:hover { filter:brightness(1.03)!important; }
+
+/* Renk seçici, ayarlardaki gerçek LiquidGlass range bileşenlerini kullanır.
+   Ton spektrumu gerçek cam kaydırıcısının hemen altında referans olarak kalır. */
+.ktu-color-range-row { display:grid; gap:3px; min-width:0; }
+.ktu-color-glass-range { width:100%; min-width:0; overflow:visible; }
+.ktu-color-spectrum {
+    height:5px; margin:0 8px 2px; border-radius:999px;
+    background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);
+}
+#ktu-color-dialog input[data-hsv][type=range]::-webkit-slider-thumb {
+    width:26px; height:19px; margin-top:-5px;
+    border:1px solid #fff9; background:linear-gradient(150deg,#fff,#e0e5ee 60%,#cbd1db);
+    box-shadow:inset 0 1px 0 #fff,inset 0 -1px 2px #8a94a42b,0 2px 6px #0005;
+}
+#ktu-color-dialog input[data-hsv][type=range]::-moz-range-thumb {
+    width:26px; height:19px; border:1px solid #fff9;
+    background:linear-gradient(150deg,#fff,#e0e5ee 60%,#cbd1db);
+    box-shadow:inset 0 1px 0 #fff,0 2px 6px #0005;
+}
+html.simple-mode #ktu-color-dialog input[data-hsv][type=range]::-webkit-slider-thumb { background:#e5e7eb; box-shadow:none; }
+html.simple-mode #ktu-color-dialog input[data-hsv][type=range]::-moz-range-thumb { background:#e5e7eb; box-shadow:none; }
+
+/* Six distinct rounded glass silhouettes, shared across the entire palette. */
+:is(.lg18-swatches,.lg-color-presets,.ktu-color-presets) button[data-swatch-shape] {
+    display:grid; position:relative; place-items:center; background:transparent!important;
+    border:1px solid transparent!important; border-radius:12px; padding:0;
+    outline:none; box-shadow:none!important; cursor:pointer;
+    transition:transform .22s cubic-bezier(.2,.8,.25,1);
+}
+:is(.lg18-swatches,.lg-color-presets,.ktu-color-presets) button[data-swatch-shape]::before,
+:is(.lg18-swatches,.lg-color-presets,.ktu-color-presets) button[data-swatch-shape]::after { content:none!important; display:none!important; }
+.lg18-swatches button[data-swatch-shape] { width:44px; height:44px; }
+.lg-color-presets button[data-swatch-shape],.ktu-color-presets button[data-swatch-shape] { height:42px; min-width:0; }
+.ktu-swatch-shape { display:block; width:44px; height:44px; max-width:100%; overflow:visible; pointer-events:none; }
+.lg-color-presets .ktu-swatch-shape,.ktu-color-presets .ktu-swatch-shape { width:40px; height:40px; }
+.ktu-swatch-base { filter:drop-shadow(0 2px 2px #0004); }
+.ktu-swatch-selection { opacity:0; stroke:var(--swatch); stroke-width:2.6; stroke-linejoin:round; }
+.ktu-swatch-check { opacity:0; stroke:#102034; }
+button[data-swatch-shape][aria-pressed=true] .ktu-swatch-selection {
+    opacity:1; filter:drop-shadow(0 0 2px var(--swatch));
+}
+button[data-swatch-shape][aria-pressed=true] .ktu-swatch-check { opacity:1; }
+:is(.lg18-swatches,.lg-color-presets,.ktu-color-presets) button[data-swatch-shape]:hover { transform:translateY(-2px); }
+:is(.lg18-swatches,.lg-color-presets,.ktu-color-presets) button[data-swatch-shape]:focus-visible { outline:2px solid var(--accent,#3291ff)!important; outline-offset:2px; }
+html.simple-mode .ktu-swatch-optics { display:none; }
+html.simple-mode .ktu-swatch-base,html.simple-mode .ktu-swatch-selection { filter:none!important; }
+html.simple-mode button[data-swatch-shape]:hover { transform:none; }
+@media (prefers-reduced-motion:reduce) {
+    :is(.lg18-swatches,.lg-color-presets,.ktu-color-presets) button[data-swatch-shape] { transition:none; }
+    :is(.lg18-swatches,.lg-color-presets,.ktu-color-presets) button[data-swatch-shape]:hover { transform:none; }
+}
+
+/* The live chip and the large preview follow the chosen preset silhouette. */
+.ktu-color-orb[data-swatch-shape] { background:transparent; box-shadow:none; border-radius:0; }
+.ktu-color-orb .ktu-swatch-shape { width:100%; height:100%; overflow:visible; }
+.ktu-color-orb .ktu-swatch-selection,.ktu-color-orb .ktu-swatch-check { display:none; }
+
+/* Drawer license action uses the same native glass swell/press as other
+   buttons; the CSS-only fallback gets a restrained touch response. */
+@media(prefers-reduced-motion:no-preference) {
+    html[data-pack="liquid"]:not(.simple-mode) #drawer-activate-btn[data-ktu-glass]:not([data-glass-ready]) {
+        transition:scale .24s cubic-bezier(.2,.8,.2,1),filter .2s ease;
+    }
+    html[data-pack="liquid"]:not(.simple-mode) #drawer-activate-btn[data-ktu-glass]:not([data-glass-ready]):hover { scale:1.025; }
+    html[data-pack="liquid"]:not(.simple-mode) #drawer-activate-btn[data-ktu-glass]:not([data-glass-ready]):active { scale:.98; }
+}

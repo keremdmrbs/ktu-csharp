@@ -126,7 +126,7 @@ function sync() {
                 blur={liquidBlur(2, blur, mobile)} optics={optics(mode)}
                 backdrop={scoped ? PANEL_BACKDROP : undefined}
                 except={scoped ? ALWAYS_EXCEPT : ALWAYS_EXCEPT + ', ' + FLOATING_OVERLAYS}
-                swell={!license(mode) && mode !== 'google' && !motion.matches && !host.disabled && !['guide-info-icon', 'github-repo-link'].includes(host.id)}
+                swell={(!license(mode) || mode === 'license-neutral') && mode !== 'google' && !motion.matches && !host.disabled && !['guide-info-icon', 'github-repo-link'].includes(host.id)}
                 pull={false}
             />,
             host, String(keys.get(host)),
