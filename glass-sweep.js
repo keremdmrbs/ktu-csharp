@@ -1,27 +1,30 @@
-// Liquid Glass Sweep — ders tamamlama butonu için tam ekran dalga + tik/durum geçişi.
+// Liquid Glass Sweep v5 — ders tamamlama butonu için güvenli dalga + tik geçişi.
 (function () {
     const SWEEP_COLORS = ["#0d4d1e", "#3fae2a", "#86d44a", "#e4f5dc"];
     const STATE_ATTR = "data-sweep-state";
     const IDLE_LABEL = "Konuyu Tamamla";
     const DONE_LABEL = "Tamamlandı";
 
-    const CHECK_SVG = `<svg class="lg-sweep-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>`;
+    const CHECK_SVG =
+        '<svg class="lg-sweep-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>';
 
     let syncing = false;
     let scheduled = false;
-    let activeSweepCleanup = 0;
+    let cleanupTimer = 0;
 
     function prefersReducedMotion() {
-        return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     }
 
     function isCompleteButton(el) {
         if (!(el instanceof HTMLElement)) return false;
-        if (el.matches("[data-complete-lesson], [data-lesson-complete], .lesson-complete-btn, .complete-lesson-btn")) return true;
-        const txt = (el.textContent || "").trim().toLowerCase();
-        const aria = (el.getAttribute("aria-label") || "").trim().toLowerCase();
+        if (el.matches("[data-complete-lesson], [data-lesson-complete], .lesson-complete-btn, .complete-lesson-btn")) {
+            return true;
+        }
         const inLesson = Boolean(el.closest(".lesson-card, #lessons-container > article"));
         if (!inLesson) return false;
+        const txt = (el.textContent || "").trim().toLowerCase();
+        const aria = (el.getAttribute("aria-label") || "").trim().toLowerCase();
         return (
             txt.includes("anladım") ||
             txt.includes("tamamla") ||
@@ -39,9 +42,9 @@
     }
 
     function ensureLabelStructure(btn, completed) {
-        let labelEl = btn.querySelector(".lg-sweep-label");
         const nextText = completed ? DONE_LABEL : IDLE_LABEL;
         const nextState = completed ? "done" : "idle";
+        let labelEl = btn.querySelector(".lg-sweep-label");
 
         if (!labelEl) {
             const existingSvg = btn.querySelector("svg:not(.lg-sweep-check)");
@@ -73,38 +76,20 @@
         }
     }
 
-    function clearExistingSweep() {
-        document.querySelectorAll(".lg-sweep-page-overlay").forEach((n) => n.remove());
-        window.clearTimeout(activeSweepCleanup);
+    function clearOverlay() {
+        document.querySelectorAll(".lg-sweep-page-overlay").forEach((node) => node.remove());
+        window.clearTimeout(cleanupTimer);
     }
 
-    function sweepFromRect(rect, fromSide = "left") {
+    function launchSweep(btn) {
+        if (prefersReducedMotion()) return;
+        clearOverlay();
+
+        const rect = btn.getBoundingClientRect();
         const vw = Math.max(window.innerWidth || 1, 1);
         const vh = Math.max(window.innerHeight || 1, 1);
-        const cx = rect.left + rect.width / 2;
-        const cy = rect.top + rect.height / 2;
-        const angleMap = {
-            left: "0deg",
-            right: "180deg",
-            top: "90deg",
-            bottom: "-90deg"
-        };
-        return {
-            x: Math.min(Math.max(cx / vw, 0), 1),
-            y: Math.min(Math.max(cy / vh, 0), 1),
-            angle: angleMap[fromSide] || "0deg"
-        };
-    }
-
-    function runSweepPage(button, onTurn, fromSide = "left") {
-        if (prefersReducedMotion()) {
-            onTurn();
-            return;
-        }
-
-        clearExistingSweep();
-        const rect = button.getBoundingClientRect();
-        const origin = sweepFromRect(rect, fromSide);
+        const ox = `${(((rect.left + rect.width / 2) / vw) * 100).toFixed(1)}%`;
+        const oy = `${(((rect.top + rect.height / 2) / vh) * 100).toFixed(1)}%`;
 
         const overlay = document.createElement("div");
         overlay.className = "lg-sweep-page-overlay";
@@ -113,9 +98,8 @@
         overlay.style.setProperty("--sw-c1", SWEEP_COLORS[1]);
         overlay.style.setProperty("--sw-c2", SWEEP_COLORS[2]);
         overlay.style.setProperty("--sw-c3", SWEEP_COLORS[3]);
-        overlay.style.setProperty("--sw-ox", `${(origin.x * 100).toFixed(1)}%`);
-        overlay.style.setProperty("--sw-oy", `${(origin.y * 100).toFixed(1)}%`);
-        overlay.style.setProperty("--sw-angle", origin.angle);
+        overlay.style.setProperty("--sw-ox", ox);
+        overlay.style.setProperty("--sw-oy", oy);
 
         const wake = document.createElement("div");
         wake.className = "lg-sweep-wake";
@@ -129,18 +113,20 @@
             requestAnimationFrame(() => {
                 overlay.classList.add("is-striking");
             });
+
             window.setTimeout(() => {
-                onTurn();
                 document.documentElement.classList.remove("lg-sweep-leaning");
                 document.documentElement.classList.add("lg-sweep-snapping");
             }, 190);
+
             window.setTimeout(() => {
                 overlay.classList.add("is-releasing");
                 document.documentElement.classList.remove("lg-sweep-snapping");
             }, 560);
-            activeSweepCleanup = window.setTimeout(() => {
+
+            cleanupTimer = window.setTimeout(() => {
                 overlay.remove();
-            }, 1220);
+            }, 1150);
         });
     }
 
@@ -174,32 +160,33 @@
         });
     }
 
-    document.addEventListener("click", (event) => {
-        const target = event.target instanceof Element ? event.target.closest("button") : null;
-        if (!target || !isCompleteButton(target)) return;
+    document.addEventListener(
+        "click",
+        (event) => {
+            const target = event.target instanceof Element ? event.target.closest("button") : null;
+            if (!target || !isCompleteButton(target)) return;
 
-        const card = target.closest(".lesson-card, article");
-        const wasDone = isCompletedState(target, card);
-        const nextDone = !wasDone;
+            const card = target.closest(".lesson-card, article");
+            const wasDone = isCompletedState(target, card);
+            const nextDone = !wasDone;
 
-        const applyState = () => {
             target.classList.add("lg-sweep-complete-btn");
             target.classList.remove("is-sweeping");
             void target.offsetWidth;
             target.classList.add("is-sweeping");
             ensureLabelStructure(target, nextDone);
+
+            if (nextDone) {
+                launchSweep(target);
+            }
+
             window.setTimeout(() => {
                 target.classList.remove("is-sweeping");
                 scheduleSync();
             }, 720);
-        };
-
-        if (nextDone) {
-            runSweepPage(target, applyState, "left");
-        } else {
-            applyState();
-        }
-    }, true);
+        },
+        true
+    );
 
     const container = document.getElementById("lessons-container") || document.body;
     const observer = new MutationObserver(() => scheduleSync());
