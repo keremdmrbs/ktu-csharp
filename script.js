@@ -1557,6 +1557,7 @@ class Program
         let db = null;
         let auth = null;
         let licenseAuth = null;
+        let licenseAuthInitialized = false;
         let licenseAuthReady = Promise.resolve();
         try {
             const fbApp = initializeApp(firebaseConfig);
@@ -1564,8 +1565,11 @@ class Program
             auth = getAuth(fbApp);
             const licenseAuthApp = initializeApp(firebaseConfig, "license-account");
             licenseAuth = getAuth(licenseAuthApp);
-            licenseAuthReady = licenseAuth.authStateReady();
+            licenseAuthReady = licenseAuth.authStateReady().finally(() => {
+                licenseAuthInitialized = true;
+            });
         } catch (err) {
+            licenseAuthInitialized = true;
             console.error("Firebase başlatma hatası:", err);
         }
 
@@ -7445,7 +7449,8 @@ if (durum == "Aktif")
             async function signInWithGoogleForLicense() {
                 const buttons = [
                     document.getElementById("google-signin-btn"),
-                    document.getElementById("link-license-google-btn")
+                    document.getElementById("link-license-google-btn"),
+                    document.getElementById("google-link-prompt-action")
                 ].filter(Boolean);
                 buttons.forEach((button) => {
                     button.disabled = true;
@@ -7457,7 +7462,9 @@ if (durum == "Aktif")
                         showToast("Google giriş servisi başlatılamadı.", true);
                         return;
                     }
-                    await licenseAuthReady;
+                    if (!licenseAuthInitialized) {
+                        await licenseAuthReady;
+                    }
                     let user = licenseAuth.currentUser;
                     if (!user) {
                         const credential = await signInWithPopup(licenseAuth, new GoogleAuthProvider());
@@ -7473,7 +7480,14 @@ if (durum == "Aktif")
                     });
                     if (!result.ok) {
                         if (result.status === 404) {
-                            showToast("Google ile giriş yapıldı ancak bu hesaba bağlı lisans bulunamadı. Lisans anahtarını yukarıdaki alandan etkinleştirerek hesabına bağlayabilirsin.", true, 6000);
+                            const keyModalOpen = keyModal && !keyModal.classList.contains("hidden");
+                            showToast(
+                                keyModalOpen
+                                    ? "Google ile giriş yapıldı ancak bu hesaba bağlı lisans bulunamadı. Lisans anahtarını yukarıdaki alandan etkinleştirerek hesabına bağlayabilirsin."
+                                    : (result.message || "Bu Google hesabına veya cihaza bağlı etkin bir lisans bulunamadı."),
+                                true,
+                                6000
+                            );
                         } else {
                             showToast(result.message || "Google hesabındaki lisans doğrulanamadı.", true);
                         }
@@ -7501,9 +7515,13 @@ if (durum == "Aktif")
                     showToast("Lisansın Google hesabına bağlandı.");
                     continueAfterEntry();
                 } catch (error) {
-                    if (error && error.code === "auth/popup-closed-by-user") return;
+                    if (error && (error.code === "auth/popup-closed-by-user" || error.code === "auth/cancelled-popup-request")) return;
                     console.error("Google lisans girişi başarısız:", error);
-                    showToast("Google ile giriş tamamlanamadı. Tekrar deneyin.", true);
+                    if (error && error.code === "auth/popup-blocked") {
+                        showToast("Açılır pencere engellendi. Tarayıcında açılır pencerelere izin verip tekrar dene.", true, 5000);
+                    } else {
+                        showToast("Google ile giriş tamamlanamadı. Tekrar deneyin.", true);
+                    }
                 } finally {
                     buttons.forEach((button) => {
                         button.disabled = false;
@@ -7519,10 +7537,7 @@ if (durum == "Aktif")
             };
             document.getElementById("google-link-prompt-close").addEventListener("click", dismissGoogleLinkPrompt);
             document.getElementById("google-link-prompt-later").addEventListener("click", dismissGoogleLinkPrompt);
-            document.getElementById("google-link-prompt-action").addEventListener("click", () => {
-                hideGoogleLinkPrompt();
-                void signInWithGoogleForLicense();
-            });
+            document.getElementById("google-link-prompt-action").addEventListener("click", signInWithGoogleForLicense);
 
             window.addEventListener("resize", () => {
                 if (!tourOverlay.classList.contains("hidden")) positionTourTarget();
