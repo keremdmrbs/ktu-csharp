@@ -3052,3 +3052,295 @@ html.simple-mode .uiverse-cat-loader div { opacity: 0.55; }
 button[aria-busy="true"] > .ucl-btn-loader { display: block; }
 button[aria-busy="true"] > .ucl-btn-icon { display: none; }
 
+
+
+/* ===== Mobil iyileştirmeleri: GitHub ikincil konuma, Liquid Glass alt bar, genel optimizasyon ===== */
+@media (max-width: 1023px) {
+    header .github-repo-link, #github-repo-link { display: none !important; }
+}
+html { -webkit-text-size-adjust: 100%; }
+html.mobile-ui-mode, html.mobile-ui-mode body { min-height: 100dvh; overscroll-behavior-y: none; }
+html.mobile-ui-mode body { -webkit-tap-highlight-color: transparent; }
+html.mobile-ui-mode main#top { padding-left: max(.85rem, env(safe-area-inset-left)) !important; padding-right: max(.85rem, env(safe-area-inset-right)) !important; }
+html.mobile-ui-mode main, html.mobile-ui-mode section { max-width: 100%; }
+html.mobile-ui-mode pre, html.mobile-ui-mode table, html.mobile-ui-mode .code-surface { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+html.mobile-ui-mode img, html.mobile-ui-mode video, html.mobile-ui-mode svg { max-width: 100%; }
+html.mobile-ui-mode button, html.mobile-ui-mode [role="button"], html.mobile-ui-mode select, html.mobile-ui-mode summary { min-height: 40px; touch-action: manipulation; }
+html.mobile-ui-mode input, html.mobile-ui-mode textarea, html.mobile-ui-mode select { font-size: 16px; }
+html.mobile-ui-mode #prefs-popover { top: calc(env(safe-area-inset-top, 0px) + 4.5rem); max-height: calc(100dvh - 6rem - env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+html.mobile-ui-mode .lesson-card { content-visibility: auto; contain-intrinsic-size: auto 220px; }
+html.mobile-ui-mode #notes-fab { bottom: calc(5.6rem + env(safe-area-inset-bottom, 0px)); }
+html.mobile-ui-mode #notes-panel { bottom: calc(9.6rem + env(safe-area-inset-bottom, 0px)); max-height: calc(100dvh - 12rem); }
+html.mobile-ui-mode body { padding-bottom: calc(6.4rem + env(safe-area-inset-bottom, 0px)) !important; }
+
+/* Liquid Glass Tab Bar (yüzen cam hap: surface + lens + blur + tint) */
+html.mobile-ui-mode #mobile-ui-dock {
+    left: max(.75rem, env(safe-area-inset-left));
+    right: max(.75rem, env(safe-area-inset-right));
+    bottom: calc(.6rem + env(safe-area-inset-bottom, 0px));
+    padding: .32rem;
+    gap: .15rem;
+    border: 1px solid rgba(255,255,255,.16);
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.04)), color-mix(in srgb, var(--c-card, #121722) 52%, transparent);
+    -webkit-backdrop-filter: blur(22px) saturate(1.8) brightness(1.05);
+    backdrop-filter: blur(22px) saturate(1.8) brightness(1.05);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -1px 0 rgba(255,255,255,.05), 0 14px 36px -12px rgba(0,0,0,.55);
+    transform: translateZ(0);
+    contain: layout paint;
+}
+html.mobile-ui-mode.light #mobile-ui-dock {
+    border-color: rgba(15,23,42,.10);
+    background: linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,.45));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 12px 30px -12px rgba(15,23,42,.28);
+}
+html.mobile-ui-mode .m-dock-btn {
+    min-height: 48px; border-radius: 999px; position: relative;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+    transition: color .25s ease, background-color .3s cubic-bezier(.3,1.3,.5,1), transform .2s ease;
+}
+html.mobile-ui-mode .m-dock-btn:active { transform: scale(.92); }
+html.mobile-ui-mode .m-dock-btn.is-active {
+    background: rgba(var(--accent-rgb, 56,189,248), .18);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 0 0 1px rgba(var(--accent-rgb, 56,189,248), .22);
+}
+html.mobile-ui-mode .m-dock-btn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+@media (max-width: 359px) { html.mobile-ui-mode .m-dock-btn { font-size: .6rem; } }
+html.simple-mode.mobile-ui-mode #mobile-ui-dock { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--c-card, #121722); }
+@media (prefers-reduced-motion: reduce) { html.mobile-ui-mode .m-dock-btn { transition: none; } }
+
+/* ===== Liquid Glass Tab Bar v2: kompakt, ortalı, yüzen cam hap ===== */
+html.mobile-ui-mode #mobile-ui-dock {
+    --tb-bg: rgba(20, 22, 28, .72);
+    --tb-edge: rgba(255, 255, 255, .14);
+    --tb-edge-top: rgba(255, 255, 255, .34);
+    --tb-shadow: 0 10px 28px -10px rgba(0, 0, 0, .5);
+    --tb-idle: #8b93a3;
+    --tb-active-text: #fff;
+    --tb-accent: var(--tab-bar-accent, #8ab4ff);
+    --tb-lens-top: rgba(255, 255, 255, .30);
+    --tb-lens-bot: rgba(255, 255, 255, .06);
+    --tb-lens-tint: rgba(138, 160, 255, .22);
+    display: flex;
+    width: fit-content;
+    max-width: calc(100vw - 28px);
+    left: 50%;
+    right: auto;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+    transform: translateX(-50%) translateZ(0);
+    padding: 5px;
+    gap: 2px;
+    border: 1px solid var(--tb-edge);
+    border-radius: 999px;
+    background: var(--tb-bg);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    backdrop-filter: blur(22px) saturate(160%);
+    box-shadow: inset 0 1px 0 var(--tb-edge-top), inset 0 0 0 1px rgba(255,255,255,.04), var(--tb-shadow);
+}
+html.mobile-ui-mode.light #mobile-ui-dock,
+html.mobile-ui-mode.simple-mode #mobile-ui-dock,
+html.simple-mode.mobile-ui-mode.light #mobile-ui-dock {
+    --tb-bg: rgba(255, 255, 255, .72);
+    --tb-edge: rgba(15, 23, 42, .12);
+    --tb-edge-top: rgba(255, 255, 255, .95);
+    --tb-shadow: 0 10px 26px -10px rgba(15, 23, 42, .28);
+    --tb-idle: #5b6474;
+    --tb-active-text: #0f172a;
+    --tb-accent: var(--tab-bar-accent, #3b5bdb);
+    --tb-lens-top: rgba(255, 255, 255, .95);
+    --tb-lens-bot: rgba(255, 255, 255, .45);
+    --tb-lens-tint: rgba(59, 91, 219, .14);
+}
+html.mobile-ui-mode.simple-mode:not(.light) #mobile-ui-dock {
+    --tb-bg: rgba(20, 22, 28, .94);
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html.mobile-ui-mode.light.simple-mode #mobile-ui-dock { --tb-bg: rgba(255,255,255,.96); -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+html.mobile-ui-mode .m-dock-btn {
+    flex: 0 0 auto;
+    min-width: 58px;
+    min-height: 52px;
+    padding: 7px 10px;
+    gap: 3px;
+    color: var(--tb-idle);
+    font-size: .64rem;
+    line-height: 1;
+    letter-spacing: .01em;
+    border-radius: 999px;
+    background: transparent;
+    box-shadow: none;
+    isolation: isolate;
+    transition: color .3s ease, transform .45s cubic-bezier(.34, 1.45, .5, 1);
+}
+html.mobile-ui-mode .m-dock-btn svg { width: 1.3rem; height: 1.3rem; flex: none; }
+html.mobile-ui-mode .m-dock-btn span { max-width: 56px; }
+html.mobile-ui-mode .m-dock-btn::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 999px;
+    opacity: 0;
+    transform: scale(.7);
+    background:
+        linear-gradient(180deg, var(--tb-lens-top) 0%, transparent 46%),
+        linear-gradient(180deg, var(--tb-lens-tint), var(--tb-lens-bot));
+    box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.55),
+        inset 0 -6px 10px -6px rgba(255,255,255,.18),
+        inset 0 0 0 1px rgba(255,255,255,.14),
+        0 4px 14px -4px rgba(0,0,0,.4);
+    transition: opacity .25s ease, transform .5s cubic-bezier(.34, 1.45, .5, 1);
+}
+html.mobile-ui-mode .m-dock-btn.is-active {
+    color: var(--tb-active-text);
+    background: transparent;
+    box-shadow: none;
+}
+html.mobile-ui-mode .m-dock-btn.is-active::before { opacity: 1; transform: scale(1); }
+html.mobile-ui-mode .m-dock-btn.is-active svg { color: var(--tb-accent); }
+html.mobile-ui-mode .m-dock-btn:active { transform: scale(.94); }
+@media (max-width: 380px) {
+    html.mobile-ui-mode .m-dock-btn { min-width: 0; padding: 7px 8px; font-size: .58rem; }
+    html.mobile-ui-mode .m-dock-btn span { max-width: 48px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    html.mobile-ui-mode .m-dock-btn, html.mobile-ui-mode .m-dock-btn::before { transition: none; }
+}
+
+/* ===== Liquid Glass Tab Bar v3: dengeli genişlik + sürüklenen mercek ===== */
+html.mobile-ui-mode #mobile-ui-dock {
+    width: 90vw;
+    max-width: min(440px, calc(100vw - 24px));
+    min-width: min(320px, calc(100vw - 24px));
+    touch-action: none;
+    user-select: none; -webkit-user-select: none;
+    position: fixed;
+}
+html.mobile-ui-mode #mobile-ui-dock .m-dock-btn {
+    flex: 1 1 0; min-width: 0; min-height: 46px; padding: 7px 4px; font-size: .68rem;
+    position: relative; z-index: 1;
+    transform: translateX(var(--dx, 0px)) scale(calc(1 + var(--dk, 0) * .06));
+    transition: color .3s ease, transform .35s cubic-bezier(.34,1.45,.5,1);
+}
+html.mobile-ui-mode #mobile-ui-dock.is-pressing .m-dock-btn { transition: color .2s ease, transform .08s linear; }
+html.mobile-ui-mode #mobile-ui-dock .m-dock-btn span { max-width: 100%; }
+html.mobile-ui-mode #mobile-ui-dock.dock-lens-on .m-dock-btn::before { display: none; }
+html.mobile-ui-mode #mobile-ui-dock.dock-lens-on .m-dock-btn.is-active { background: transparent; box-shadow: none; }
+html.mobile-ui-mode #mobile-ui-dock .m-dock-lens {
+    position: absolute; z-index: 0; left: 0; top: 5px; bottom: 5px; width: 0;
+    border-radius: 999px; pointer-events: none; transform-origin: center;
+    will-change: transform, width;
+    background:
+        linear-gradient(180deg, var(--tb-lens-top) 0%, transparent 48%),
+        linear-gradient(180deg, var(--tb-lens-tint), var(--tb-lens-bot));
+    box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.6),
+        inset 0 -6px 10px -6px rgba(255,255,255,.2),
+        inset 0 0 0 1px rgba(255,255,255,.16),
+        0 4px 16px -4px rgba(0,0,0,.45);
+    transition: transform .5s cubic-bezier(.34,1.45,.5,1), width .35s ease;
+}
+html.mobile-ui-mode #mobile-ui-dock.is-pressing .m-dock-lens { transition: transform .06s linear, width .1s linear; }
+@media (max-width: 380px) { html.mobile-ui-mode #mobile-ui-dock .m-dock-btn { font-size: .62rem; padding: 7px 2px; } }
+@media (prefers-reduced-motion: reduce) {
+    html.mobile-ui-mode #mobile-ui-dock .m-dock-lens,
+    html.mobile-ui-mode #mobile-ui-dock .m-dock-btn { transition: none !important; }
+    html.mobile-ui-mode #mobile-ui-dock .m-dock-btn { transform: none; }
+}
+
+/* ===== Liquid Glass Tab Bar v4: bağımsız katman, SVG kırılma ===== */
+html.mobile-ui-mode #mobile-ui-dock {
+    position: fixed; z-index: 190; isolation: isolate;
+    width: 90vw;
+    max-width: min(420px, calc(100vw - 24px));
+    min-width: min(320px, calc(100vw - 24px));
+    contain: layout style;
+}
+/* Kapsül yüzeyi kendi katmanında: backdrop-filter zayıf kalırsa dolgu yedeği devrede */
+html.mobile-ui-mode #mobile-ui-dock::before {
+    content: ""; position: absolute; inset: 0; z-index: -2; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,0) 40%);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    html.mobile-ui-mode #mobile-ui-dock { background: rgba(20,22,28,.92); }
+    html.mobile-ui-mode.light #mobile-ui-dock { background: rgba(255,255,255,.94); }
+}
+/* Mercek: kendi arka plan filtresi; destekleyen tarayıcıda SVG kırılma */
+html.mobile-ui-mode #mobile-ui-dock .m-dock-lens {
+    z-index: 0; overflow: hidden; transition: none !important;
+    -webkit-backdrop-filter: blur(3px) saturate(180%) brightness(1.12);
+    backdrop-filter: blur(3px) saturate(180%) brightness(1.12);
+}
+html.mobile-ui-mode #mobile-ui-dock.dock-refract .m-dock-lens {
+    backdrop-filter: url(#lg-lens-refract) blur(1.5px) saturate(190%) brightness(1.12);
+}
+html.mobile-ui-mode #mobile-ui-dock .m-dock-lens-shine {
+    position: absolute; left: 8%; right: 8%; top: 2px; height: 42%; border-radius: 999px; pointer-events: none;
+    background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,0));
+    opacity: .75;
+}
+html.mobile-ui-mode.light #mobile-ui-dock .m-dock-lens-shine { opacity: .95; }
+html.mobile-ui-mode #mobile-ui-dock .m-dock-btn { transition: color .25s ease !important; will-change: transform; }
+html.mobile-ui-mode #mobile-ui-dock .m-dock-btn:active { transform: translateX(var(--dx, 0px)) scale(calc(1 + var(--dk, 0) * .06)); }
+html.mobile-ui-mode #mobile-ui-dock .m-dock-btn svg,
+html.mobile-ui-mode #mobile-ui-dock .m-dock-btn span { transform: translateY(calc(var(--dk, 0) * -1px)); transition: transform .2s ease; }
+@media (prefers-reduced-motion: reduce) {
+    html.mobile-ui-mode #mobile-ui-dock .m-dock-btn svg,
+    html.mobile-ui-mode #mobile-ui-dock .m-dock-btn span { transform: none; transition: none; }
+}
+
+/* Liquid Glass v5: kromatik kenar tuvali ve ikon/yazı bükülmesi */
+html.mobile-ui-mode #mobile-ui-dock .m-dock-lens-rim { position:absolute; inset:0; pointer-events:none; border-radius:999px; mix-blend-mode:screen; }
+html.mobile-ui-mode.light #mobile-ui-dock .m-dock-lens-rim { mix-blend-mode:normal; opacity:.85; }
+html.mobile-ui-mode #mobile-ui-dock .m-dock-btn svg { transform: translateY(calc(var(--dk,0) * -1px)) scale(calc(1 + var(--dk,0) * .12)); }
+html.mobile-ui-mode #mobile-ui-dock.is-pressing .m-dock-btn span { letter-spacing: calc(var(--dk,0) * .02em); }
+@media (prefers-reduced-motion: reduce) { html.mobile-ui-mode #mobile-ui-dock .m-dock-btn svg { transform:none; } }
+
+
+/* ===== Liquid Glass v6: nötr, mavisiz cam (surface="hybrid", lens="liquid") ===== */
+html.mobile-ui-mode #mobile-ui-dock {
+    --tab-bar-blur: 24px;
+    --tb-bg: rgba(24, 24, 26, .46);
+    --tb-edge: rgba(255, 255, 255, .16);
+    --tb-edge-top: rgba(255, 255, 255, .42);
+    --tb-idle: rgba(235, 235, 240, .55);
+    --tb-active-text: #fff;
+    --tb-accent: #fff;
+    --tb-lens-top: rgba(255, 255, 255, .26);
+    --tb-lens-bot: rgba(255, 255, 255, .05);
+    --tb-lens-tint: rgba(255, 255, 255, .10);
+    background: var(--tb-bg);
+    -webkit-backdrop-filter: blur(var(--tab-bar-blur)) saturate(130%);
+    backdrop-filter: blur(var(--tab-bar-blur)) saturate(130%);
+    box-shadow: inset 0 1px 0 var(--tb-edge-top), inset 0 0 0 1px rgba(255,255,255,.05), 0 10px 30px -12px rgba(0,0,0,.55);
+}
+html.mobile-ui-mode.light #mobile-ui-dock,
+html.mobile-ui-mode.simple-mode.light #mobile-ui-dock {
+    --tb-bg: rgba(250, 250, 250, .55);
+    --tb-edge: rgba(0, 0, 0, .10);
+    --tb-edge-top: rgba(255, 255, 255, .95);
+    --tb-idle: rgba(40, 40, 46, .55);
+    --tb-active-text: #111;
+    --tb-accent: #111;
+    --tb-lens-top: rgba(255, 255, 255, .9);
+    --tb-lens-bot: rgba(255, 255, 255, .35);
+    --tb-lens-tint: rgba(0, 0, 0, .05);
+    box-shadow: inset 0 1px 0 var(--tb-edge-top), 0 10px 26px -12px rgba(0,0,0,.25);
+}
+html.mobile-ui-mode.simple-mode:not(.light) #mobile-ui-dock { --tb-bg: rgba(24,24,26,.94); -webkit-backdrop-filter:none; backdrop-filter:none; }
+html.mobile-ui-mode.simple-mode.light #mobile-ui-dock { --tb-bg: rgba(250,250,250,.96); -webkit-backdrop-filter:none; backdrop-filter:none; }
+html.mobile-ui-mode #mobile-ui-dock .m-dock-btn.is-active,
+html.mobile-ui-mode #mobile-ui-dock .m-dock-btn.is-active svg { color: var(--tb-active-text); }
+html.mobile-ui-mode #mobile-ui-dock .m-dock-btn.is-active span { font-weight: 700; }
+html.mobile-ui-mode #mobile-ui-dock .m-dock-lens {
+    background: linear-gradient(180deg, var(--tb-lens-top) 0%, transparent 45%), linear-gradient(180deg, var(--tb-lens-tint), var(--tb-lens-bot));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -5px 9px -6px rgba(255,255,255,.16), inset 0 0 0 1px rgba(255,255,255,.14), 0 6px 18px -6px rgba(0,0,0,.45);
+    -webkit-backdrop-filter: blur(2px) saturate(120%) brightness(1.1);
+    backdrop-filter: blur(2px) saturate(120%) brightness(1.1);
+}
+html.mobile-ui-mode #mobile-ui-dock.dock-refract .m-dock-lens {
+    backdrop-filter: url(#lg-lens-refract) blur(1.5px) saturate(120%) brightness(1.1);
+}
+html.mobile-ui-mode.light #mobile-ui-dock .m-dock-lens { box-shadow: inset 0 1px 0 rgba(255,255,255,.95), inset 0 0 0 1px rgba(0,0,0,.08), 0 6px 16px -6px rgba(0,0,0,.25); }
