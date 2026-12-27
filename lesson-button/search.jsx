@@ -32,6 +32,17 @@ function Search({ items, onSelect, onClose }) {
     const blur = isLiquid ? normalizeLiquidBlur(html.style.getPropertyValue('--lg-appearance-blur')) : 2
     const transparency = isLiquid ? normalizeLiquidTransparency(html.style.getPropertyValue('--lg-appearance-transparency')) : 50
     const custom = isLiquid && (blur !== 2 || transparency !== 50)
+    const light = html.classList.contains('light')
+    // A modal's dimmer is part of the backdrop sampled by the glass engine.
+    // Explicitly use bright glass in light mode instead of relying on the
+    // sampled tone (which could become dark gray under the old dimmer).
+    const appearance = light ? {
+        surface: 'liquid',
+        tint: liquidTint(.88, transparency, .76),
+        blur: liquidBlur(3.5, blur, html.classList.contains('mobile-ui-mode')),
+        optics: { tintColor: '#f8f9fc', borderColor: '#ffffff', borderAlpha: .55,
+            outlineColor: '#667085', outlineAlpha: .15, reflection: .4, rim: .85 }
+    } : custom ? { surface:'liquid', blur:liquidBlur(3.5,blur,html.classList.contains('mobile-ui-mode')), tint:liquidTint(.74,transparency,.5) } : {}
     const layers = groups.map(g => ({
         value: g.value, label: g.label, icon: <Icon path={g.path} />,
         items: items.flatMap((item, index) => item.group === g.value ? [{
@@ -47,7 +58,7 @@ function Search({ items, onSelect, onClose }) {
             placeholder="Ders, sınav veya not ara…" layers={layers} limit={12}
             defaultLayer={shortcut} layersAfter={650} arrive tempo="quick"
             empty="Sonuç bulunamadı." onQueryChange={setQuery} onLayerChange={setLayer}
-            {...(custom ? {surface:'liquid', blur:liquidBlur(3.5,blur,html.classList.contains('mobile-ui-mode')), tint:liquidTint(.74,transparency,.5)} : {})}
+            {...appearance}
             onAction={item => onSelect(Number(item.value))} />
         {idle && <div className="ktu-search-hints">
             <div className="ktu-search-categories">

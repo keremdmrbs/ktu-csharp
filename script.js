@@ -3,7 +3,7 @@
         import { getFirestore, doc, serverTimestamp, collection, query, orderBy, limit, onSnapshot, setDoc, addDoc, updateDoc, deleteDoc, arrayUnion, increment } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
         import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 
-import { DEFAULT_LIQUID_BLUR, DEFAULT_LIQUID_TRANSPARENCY, normalizeLiquidBlur, normalizeLiquidTransparency, liquidTint, liquidBlur } from "./liquid-appearance.js";
+import { DEFAULT_LIQUID_BLUR, DEFAULT_LIQUID_TRANSPARENCY, MIN_LIQUID_BLUR, MAX_LIQUID_BLUR, MIN_LIQUID_TRANSPARENCY, normalizeLiquidBlur, normalizeLiquidTransparency, liquidTint, liquidBlur } from "./liquid-appearance.js";
 import { hasPracticeValidator, validatePracticeCode, validateFinalPrepCode } from "./practice-validation.js";
 
 let OFFICIAL_COURSE_EXAMS = [];
@@ -2912,17 +2912,16 @@ if (durum == "Aktif")
             cover("news-cover", .82, .62);
             html.toggleAttribute("data-lg-custom-transparency", transparency !== DEFAULT_LIQUID_TRANSPARENCY);
 
-            const blurInput = document.getElementById("liquid-blur-input");
-            const transparencyInput = document.getElementById("liquid-transparency-input");
-            blurInput.value = String(blur);
-            transparencyInput.value = String(transparency);
-            blurInput.style.setProperty("--range-fill", (blur / 16 * 100) + "%");
-            transparencyInput.style.setProperty("--range-fill", transparency + "%");
-            blurInput.setAttribute("aria-valuetext", blur + " piksel");
-            transparencyInput.setAttribute("aria-valuetext", "Yüzde " + transparency);
+            const color = liquidControlColor();
+            for (const [id, value] of [["liquid-blur-slider", blur], ["liquid-transparency-slider", transparency]]) {
+                const host = document.getElementById(id);
+                host.inert = !active;
+                host.setAttribute("aria-disabled", String(!active));
+                liquidRangeControls[id]?.update({ value, color });
+            }
             document.getElementById("liquid-blur-value").textContent = blur + " px";
             document.getElementById("liquid-transparency-value").textContent = "%" + transparency;
-            blurInput.disabled = transparencyInput.disabled = document.getElementById("liquid-appearance-reset").disabled = !active;
+            document.getElementById("liquid-appearance-reset").disabled = !active;
             document.getElementById("liquid-appearance-hint").textContent = state.simpleMode
                 ? "Sade Mod açık. Cam efektleri kapalı; tercihlerin korunur."
                 : state.pack !== "liquid" ? "Bu ayarlar yalnızca LiquidGlass temasında uygulanır."
@@ -8108,16 +8107,6 @@ if (durum == "Aktif")
                 btn.addEventListener("click", () => setLiquidAccent(btn.dataset.liquidAccent));
             });
 
-            document.getElementById("liquid-blur-input").addEventListener("input", (e) => {
-                state.liquidBlurLevel = normalizeLiquidBlur(e.target.value);
-                syncLiquidAppearance();
-                saveState(true);
-            });
-            document.getElementById("liquid-transparency-input").addEventListener("input", (e) => {
-                state.liquidTransparency = normalizeLiquidTransparency(e.target.value);
-                syncLiquidAppearance();
-                saveState(true);
-            });
             document.getElementById("liquid-appearance-reset").addEventListener("click", () => {
                 state.liquidBlurLevel = DEFAULT_LIQUID_BLUR;
                 state.liquidTransparency = DEFAULT_LIQUID_TRANSPARENCY;
@@ -8302,6 +8291,25 @@ if (durum == "Aktif")
                     ...props,
                 });
             };
+
+            // Reuse the same genuine LiquidGlass range as the font-size control.
+            const changeLiquidAppearance = (key, normalize) => value => {
+                if (state.pack !== "liquid" || state.simpleMode) return;
+                state[key] = normalize(value);
+                syncLiquidAppearance();
+                saveState(true);
+            };
+            mountRange("liquid-blur-slider", {
+                value: state.liquidBlurLevel, min: MIN_LIQUID_BLUR, max: MAX_LIQUID_BLUR, step: 1,
+                label: "LiquidGlass Bulanıklık",
+                onChange: changeLiquidAppearance("liquidBlurLevel", normalizeLiquidBlur)
+            });
+            mountRange("liquid-transparency-slider", {
+                value: state.liquidTransparency, min: MIN_LIQUID_TRANSPARENCY, max: 100, step: 1,
+                label: "LiquidGlass Saydamlık",
+                onChange: changeLiquidAppearance("liquidTransparency", normalizeLiquidTransparency)
+            });
+            syncLiquidAppearance();
 
             let blurValueChanged = false;
             mountRange("blur-slider", {
