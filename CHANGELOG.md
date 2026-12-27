@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.10.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.9.0...v1.10.0) (2026-12-27)
+
+
+### Features
+
+* add mobile dock lens functionality with SVG refraction effects ([0a6a70f](https://github.com/keremdmrbs/ktu-csharp/commit/0a6a70faf25b2e415affd184cf82d77a751c2c67))
+* adjust SVG displacement map scales and enhance mobile UI styles for better visual effects ([ae79dcb](https://github.com/keremdmrbs/ktu-csharp/commit/ae79dcb351da70070e96ac5abf80f1538f279250))
+
 ## [1.9.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.8.0...v1.9.0) (2026-12-27)
 
 
