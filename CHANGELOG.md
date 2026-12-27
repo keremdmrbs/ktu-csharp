@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.14.1](https://github.com/keremdmrbs/ktu-csharp/compare/v1.14.0...v1.14.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **ui:** refine LiquidGlass sliders and light search contrast ([1e0c51a](https://github.com/keremdmrbs/ktu-csharp/commit/1e0c51a4e927553a2dda71e1902f28711df85417))
+
 ## [1.14.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.13.1...v1.14.0) (2026-12-27)
 
 
