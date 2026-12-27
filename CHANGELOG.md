@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.12.1](https://github.com/keremdmrbs/ktu-csharp/compare/v1.12.0...v1.12.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **ui:** isolate glass drawer buttons and soften GitHub animation ([cd6d8d5](https://github.com/keremdmrbs/ktu-csharp/commit/cd6d8d58e47433b92880e8023767fab49a60b64d))
+
 ## [1.12.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.11.0...v1.12.0) (2026-12-27)
 
 
