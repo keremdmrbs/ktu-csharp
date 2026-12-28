@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.18.1](https://github.com/keremdmrbs/ktu-csharp/compare/v1.18.0...v1.18.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **ui:** align mobile dock selection with capsule edges ([11fd0c0](https://github.com/keremdmrbs/ktu-csharp/commit/11fd0c094bd1c76ad5e88109a4022ff0e32d0bbb))
+* **ui:** mobil sınav hazırlığı ve LiquidGlass performansı ([5d28047](https://github.com/keremdmrbs/ktu-csharp/commit/5d28047953f1932ab6709e5bc2d27a015d9dcf64))
+* **ui:** mobil sınav hazırlığı ve LiquidGlass performansı ([#32](https://github.com/keremdmrbs/ktu-csharp/issues/32)) ([5d28047](https://github.com/keremdmrbs/ktu-csharp/commit/5d28047953f1932ab6709e5bc2d27a015d9dcf64))
+* **ui:** optimize mobile exam preparation and glass rendering ([7d3d3db](https://github.com/keremdmrbs/ktu-csharp/commit/7d3d3db61e60daa667c046e303f887d3dc1b1637))
+* **ui:** skip desktop onboarding tour on phones ([927ddb0](https://github.com/keremdmrbs/ktu-csharp/commit/927ddb0bb317c25181a8856e28d77799c3dede47))
+
 ## [1.18.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.17.1...v1.18.0) (2026-12-28)
 
 
