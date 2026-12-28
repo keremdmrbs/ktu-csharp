@@ -1,6 +1,6 @@
 # React Bits integration for KTÜ C#
 
-Four React Bits components (GradientWaves, ShinyText, StarBorder, and SpotlightCard) from
+Seven React Bits components (GradientWaves, ShinyText, StarBorder, SpotlightCard, RubberSegment, LatticeLoader, and ScrollVelocity) from
 https://github.com/DavidHDev/react-bits at `7b3b7c299dcb84a213443be19245cbdf9df617a4`
 are integrated into this application. Copyright 2026 David Haz; see LICENSE.md
 (MIT + Commons Clause). The source is included as part of the website, not

@@ -226,3 +226,24 @@ html[data-pack="reactbits"] #nav-links .nav-dd > button { padding-inline:9px!imp
     html[data-pack="reactbits"] .rb-hero-actions { align-items:stretch; }
     html[data-pack="reactbits"] .rb-hero-actions>* { min-height:52px; }
 }
+/* Optional motion micro-components preserve the original controls as fallback. */
+html[data-pack="reactbits"] #rb-prep-segment.rb-segment-ready { display:block; }
+html[data-pack="reactbits"] #rb-prep-segment.rb-segment-ready + #prep-mode-tabs { display:none!important; }
+html[data-pack="reactbits"] #rb-prep-segment .rubber-segment { max-width:100%; }
+html[data-pack="reactbits"] .rb-lattice-host.rb-loader-ready { display:inline-flex; padding:10px; }
+html[data-pack="reactbits"] [role="status"]:has(> .rb-lattice-host.rb-loader-ready) > .uiverse-cat-loader { display:none!important; }
+html[data-pack="reactbits"] .rb-velocity-strip { overflow:hidden; border-top:1px solid var(--rb-line); border-bottom:1px solid var(--rb-line); margin:22px 0 0; padding:13px 0; letter-spacing:.12em; }
+@media(max-width:767px) {
+    html[data-pack="reactbits"] #rb-prep-segment .rubber-segment { width:100%; }
+    html[data-pack="reactbits"] #rb-prep-segment .rubber-segment__item { font-size:12px; padding-inline:5px; }
+}
+@media(max-width:767px) {
+    html[data-pack="reactbits"] body header.sticky { padding:0 8px!important; }
+    html[data-pack="reactbits"] #main-nav { gap:4px!important; }
+    html[data-pack="reactbits"] #brand-home-link > div:first-child { width:32px!important; height:32px!important; }
+    html[data-pack="reactbits"] #brand-home-link img { max-width:32px; }
+    html[data-pack="reactbits"] #nav-actions { flex:1 1 auto!important; justify-content:space-between!important; min-width:0; gap:2px!important; }
+    html[data-pack="reactbits"] #nav-actions > button { padding:6px!important; min-width:0!important; width:clamp(28px,8.4vw,36px); height:36px; }
+    html[data-pack="reactbits"] #nav-license-badge { justify-content:center!important; }
+    html[data-pack="reactbits"] #nav-actions :is(#nav-license-text,#notif-btn-label,#focus-mode-label,#open-settings-btn > span,#open-prefs-btn > span) { display:none!important; }
+}

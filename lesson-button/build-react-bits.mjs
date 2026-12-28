@@ -1,7 +1,7 @@
 import { build } from 'esbuild';
 import postcss from 'postcss';
 
-const scope = 'html[data-pack="reactbits"] :is(#rb-hero-extra,#rb-hero-art)';
+const scope = 'html[data-pack="reactbits"] :is(#rb-hero-extra,#rb-hero-art,#rb-prep-segment,.rb-lattice-host)';
 await build({
     entryPoints: ['react-bits/entry.jsx'], bundle: true, minify: true,
     format: 'iife', target: 'es2020', jsx: 'automatic',

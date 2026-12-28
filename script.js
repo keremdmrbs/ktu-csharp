@@ -39,6 +39,7 @@ function buildUiverseCatLoaderHtml(extraClass = "") {
 function buildContentLoadingCardHtml(title, subtitle = "Lisans doğrulanıyor ve güncel ders notları hazırlanıyor.", wrapperClass = "liquid-glass rounded-3xl p-8 sm:p-10") {
     return `<div class="${wrapperClass} flex flex-col items-center justify-center text-center gap-4" role="status" aria-live="polite">` +
         buildUiverseCatLoaderHtml() +
+        `<span class="rb-lattice-host rb-theme-only" aria-hidden="true"></span>` +
         `<div class="space-y-1">` +
             `<div class="text-sm sm:text-base font-semibold t-primary">${title}</div>` +
             `<p class="text-xs t-muted">${subtitle}</p>` +
