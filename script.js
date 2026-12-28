@@ -7490,7 +7490,9 @@ if (durum == "Aktif")
             }
 
             function maybeStartOnboarding(afterFinish) {
-                if (onboardingDone()) {
+                // The desktop spotlight tour is not suitable for a phone.
+                // Skip it without marking it seen so desktop onboarding stays intact.
+                if (detectMobileDevice() || state.mobileUiMode || onboardingDone()) {
                     if (typeof afterFinish === "function") afterFinish();
                     return;
                 }
