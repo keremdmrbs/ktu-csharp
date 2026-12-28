@@ -6327,7 +6327,16 @@ if (durum == "Aktif")
         const trDate = () => new Date().toLocaleDateString("tr-TR", { day: "2-digit", month: "long", year: "numeric" });
         const IN = "w-full px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-sm text-slate-100 outline-none focus:border-sky-400";
         const BT = "px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer transition hover:brightness-110 ";
-        const sect = (title, body) => `<section class="rounded-2xl bg-white/5 border border-white/10 p-4 sm:p-5 space-y-3"><h2 class="text-sm font-bold text-white">${title}</h2>${body}</section>`;
+        const sect = (title, body, id = "") => `
+            <details ${id ? `id="${id}"` : ""} class="${id ? "hidden " : ""}group rounded-2xl bg-white/5 border border-white/10">
+                <summary class="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 rounded-2xl cursor-pointer list-none [&::-webkit-details-marker]:hidden text-sm font-bold text-white hover:bg-white/5 focus-visible:outline-sky-400">
+                    <h2>${title}</h2>
+                    <svg aria-hidden="true" class="w-4 h-4 shrink-0 text-slate-400 group-open:rotate-180 motion-safe:transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m6 9 6 6 6-6"/>
+                    </svg>
+                </summary>
+                <div class="px-4 sm:px-5 pb-4 space-y-3">${body}</div>
+            </details>`;
 
         function buildAdmin() {
             if (A("admin-root")) return;
@@ -6349,7 +6358,7 @@ if (durum == "Aktif")
                   <button class="${BT}bg-sky-500 text-slate-950 w-full">Giriş Yap</button>
                   <p id="admin-login-err" class="text-xs text-rose-300 hidden"></p>
                 </form>
-                <div id="admin-panel" class="space-y-5 hidden">
+                <div id="admin-panel" class="space-y-2 hidden">
                   ${sect("Canlı Ziyaretçi Takibi", `
                     <div id="pr-summary" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
                     <div class="grid sm:grid-cols-[1fr_auto] gap-2">
@@ -6358,10 +6367,7 @@ if (durum == "Aktif")
                     </div>
                     <div id="pr-list" class="space-y-2 max-h-[32rem] overflow-y-auto pr-1"></div>
                     <p class="text-[11px] text-slate-500 leading-relaxed">Çevrimiçi: son ~2,5 dakika içinde sinyal gelen cihazlar. Süre: sekme açık ve görünürken geçen aktif süredir. Yönetici olarak giriş yapmışken kendi ziyaretin sayılmaz.</p>`)}
-                  <details id="admin-existing-lessons" class="hidden rounded-2xl bg-white/5 border border-white/10 p-4 sm:p-5">
-                    <summary class="cursor-pointer text-sm font-bold text-white">Mevcut özel ders notları</summary>
-                    <div id="admin-lessons-list" class="space-y-2 pt-2"></div>
-                  </details>
+                  ${sect("Mevcut özel ders notları", `<div id="admin-lessons-list" class="space-y-2"></div>`, "admin-existing-lessons")}
                   ${sect("Geçici Sınıf Lisans Anahtarları", `
                     <div class="grid sm:grid-cols-3 gap-2">
                       <input id="tk-code" placeholder="Yeni geçici anahtar" class="${IN} font-mono uppercase">
