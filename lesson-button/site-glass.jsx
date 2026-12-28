@@ -9,7 +9,7 @@ import { GlassLayer } from './.lg-src/src/components/liquid-glass/glass-layer'
 const SELECTOR = [
     '#key-card button', '#link-license-google-btn',
     '#tour-tip button', '#welcome-modal button', '#onboarding-modal button', '#notes-fab', '#final-prep-fab', '#week-tabs button', '#lesson-week-tabs button',
-    '#banner-activate-btn', '#drawer-activate-btn', '#home-open-exams-btn', '#back-to-home-btn', '#prep-back-home', '#guide-info-icon', '#practice-tabs button',
+    '#banner-activate-btn', '#drawer-activate-btn', '#prep-guest-unlock', '.guest-activate-btn', '#home-open-exams-btn', '#back-to-home-btn', '#prep-back-home', '#guide-info-icon', '#practice-tabs button',
     '#practice-check-btn', '#practice-solution-btn',
     '#save-name-btn', '#reset-progress-btn', '#confirm-reset-yes', '#confirm-reset-no',
     '#settings-drawer [data-lg18-open]', '#github-repo-link',
@@ -72,7 +72,7 @@ function paleTint(hex) {
 function modeOf(host) {
     if (host.classList.contains('ktu-color-apply')) return 'picker-primary'
     if (host.closest('#ktu-color-dialog')) return 'picker-clear'
-    if (host.id === 'drawer-activate-btn') return 'license-neutral'
+    if (host.id === 'drawer-activate-btn' || host.id === 'prep-guest-unlock' || host.classList.contains('guest-activate-btn')) return 'license-neutral'
     if (host.id === 'banner-activate-btn') return host.classList.contains('bg-sky-400') ? 'license-blue' : 'license-amber'
     if (host.classList.contains('google-led-button')) return 'google'
     if (host.id === 'key-submit-btn') return 'key-primary'
