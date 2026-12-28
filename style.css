@@ -4197,3 +4197,28 @@ html.mobile-ui-mode .accent-btn::after { animation:none !important; filter:none 
     html.light #prep-test-panel .prep-level-hard, html.light #prep-test-reset-btn { color:#9f1239 !important; }
     html.light #prep-test-panel .prep-difficulty-counts > div { background:rgba(15,23,42,.035); border-color:rgba(15,23,42,.09); }
 }
+
+/* License CTAs inside locked previews: use the same restrained optical
+   treatment as the drawer, without changing the authorization flow. */
+html[data-pack="liquid"] :is(#prep-guest-unlock,.guest-activate-btn)[data-ktu-glass] {
+    border-radius:999px !important; filter:none !important;
+}
+html[data-pack="liquid"]:not(.light) :is(#prep-guest-unlock,.guest-activate-btn)[data-ktu-glass] { color:#121722 !important; }
+html[data-pack="liquid"].light :is(#prep-guest-unlock,.guest-activate-btn)[data-ktu-glass] { color:#f2f4f8 !important; }
+html[data-pack="liquid"]:not(.light) :is(#prep-guest-unlock,.guest-activate-btn)[data-ktu-glass]:not([data-glass-ready]) {
+    background:linear-gradient(145deg,#f1f3f6,#c7ced8) !important;
+    box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 rgba(28,35,48,.17) !important;
+}
+html[data-pack="liquid"].light :is(#prep-guest-unlock,.guest-activate-btn)[data-ktu-glass]:not([data-glass-ready]) {
+    background:linear-gradient(145deg,#343a45,#141820) !important;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.25),inset 0 -1px 0 rgba(0,0,0,.25) !important;
+}
+@media (prefers-reduced-motion:no-preference) {
+    html[data-pack="liquid"]:not(.simple-mode) :is(#prep-guest-unlock,.guest-activate-btn)[data-ktu-glass]:not([data-glass-ready]) {
+        transition:opacity .28s ease, transform .32s cubic-bezier(.22,1,.36,1), scale .28s cubic-bezier(.22,1,.36,1);
+    }
+    @media (hover:hover) and (pointer:fine) {
+        html[data-pack="liquid"]:not(.simple-mode) :is(#prep-guest-unlock,.guest-activate-btn)[data-ktu-glass]:not([data-glass-ready]):hover { scale:1.035; opacity:1; }
+    }
+    html[data-pack="liquid"]:not(.simple-mode) :is(#prep-guest-unlock,.guest-activate-btn)[data-ktu-glass]:not([data-glass-ready]):active { scale:.97; }
+}
