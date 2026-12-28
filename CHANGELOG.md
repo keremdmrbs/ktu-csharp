@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.18.2](https://github.com/keremdmrbs/ktu-csharp/compare/v1.18.1...v1.18.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* **ui:** animate locked preview license activation buttons ([face618](https://github.com/keremdmrbs/ktu-csharp/commit/face618fe6610e806f01bf93b09e863cb30b7737))
+* **ui:** lisans aktifleştirme butonlarının LiquidGlass animasyonu ([46214f0](https://github.com/keremdmrbs/ktu-csharp/commit/46214f0d9a376600299d2889d96de74178947521))
+
 ## [1.18.1](https://github.com/keremdmrbs/ktu-csharp/compare/v1.18.0...v1.18.1) (2026-12-28)
 
 
