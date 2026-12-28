@@ -1,5 +1,4 @@
 import { invitePanel, setupInvites } from "./exam-admin.js";
-import { normalizeReactBitsMode, normalizeReactBitsPalette, reactBitsAccent } from "./react-bits-preferences.js";
 
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getFirestore, doc, serverTimestamp, collection, query, orderBy, limit, onSnapshot, setDoc, addDoc, updateDoc, deleteDoc, arrayUnion, increment } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
@@ -39,7 +38,6 @@ function buildUiverseCatLoaderHtml(extraClass = "") {
 function buildContentLoadingCardHtml(title, subtitle = "Lisans doğrulanıyor ve güncel ders notları hazırlanıyor.", wrapperClass = "liquid-glass rounded-3xl p-8 sm:p-10") {
     return `<div class="${wrapperClass} flex flex-col items-center justify-center text-center gap-4" role="status" aria-live="polite">` +
         buildUiverseCatLoaderHtml() +
-        `<span class="rb-lattice-host rb-theme-only" aria-hidden="true"></span>` +
         `<div class="space-y-1">` +
             `<div class="text-sm sm:text-base font-semibold t-primary">${title}</div>` +
             `<p class="text-xs t-muted">${subtitle}</p>` +
@@ -1859,8 +1857,6 @@ class Program
             iosMode: "dark",
             jellykitMode: "dark",
             liquidMode: "dark",
-            reactBitsMode: "dark",
-            reactBitsPalette: "violet",
             liquidAccent: "#3291ff",
             liquidBlurLevel: DEFAULT_LIQUID_BLUR,
             liquidTransparency: DEFAULT_LIQUID_TRANSPARENCY,
@@ -1930,7 +1926,7 @@ class Program
                     saveState();
                 }
                 if (state.pack === "") state.pack = "classic";
-                const validPacks = new Set(["liquid", "reactbits", "ios", "jellykit", "custom", "classic", "terminal", "sunset", "ocean", "forest", "paper", "sakura"]);
+                const validPacks = new Set(["liquid", "ios", "jellykit", "custom", "classic", "terminal", "sunset", "ocean", "forest", "paper", "sakura"]);
                 if (!validPacks.has(state.pack)) state.pack = "liquid";
                 checkTempLicenseExpiry(false);
                 if (!ACCENT_THEMES[state.accent]) state.accent = "sky";
@@ -1956,8 +1952,6 @@ class Program
                 if (!Array.isArray(state.readNotifications)) state.readNotifications = [];
                 if (!["dark", "light"].includes(state.jellykitMode)) state.jellykitMode = "dark";
                 if (!["dark", "light"].includes(state.liquidMode)) state.liquidMode = "dark";
-                state.reactBitsMode = normalizeReactBitsMode(state.reactBitsMode);
-                state.reactBitsPalette = normalizeReactBitsPalette(state.reactBitsPalette);
                 if (!/^#[0-9a-f]{6}$/i.test(String(state.liquidAccent || ""))) state.liquidAccent = "#3291ff";
                 if (!["dark", "light"].includes(state.iosMode)) state.iosMode = "dark";
                 if (!["auto", "on", "off"].includes(state.mobileUiPref)) state.mobileUiPref = "auto";
@@ -3158,8 +3152,6 @@ if (durum == "Aktif")
                 state.wideMode = false;
             }
 
-            PACKS.reactbits.light = normalizeReactBitsMode(state.reactBitsMode) === "light";
-            PACKS.reactbits.accent = reactBitsAccent(state.reactBitsMode, state.reactBitsPalette);
             if (PACKS.classic) {
                 PACKS.classic.light = state.theme === "light";
                 PACKS.classic.accent = ACCENT_THEMES[state.accent] || ACCENT_THEMES.sky;
@@ -3175,9 +3167,7 @@ if (durum == "Aktif")
             const normalizedStatePack = state.pack === "" ? "classic" : state.pack;
             const pack = cTheme ? "custom" : (normalizedStatePack !== "custom" && PACKS[normalizedStatePack] ? normalizedStatePack : "liquid");
             if (cTheme) { PACKS.custom.light = !!cTheme.light; PACKS.custom.accent = ctAccent(cTheme); }
-            const isLight = pack === "reactbits"
-                ? PACKS.reactbits.light
-                : pack === "jellykit"
+            const isLight = pack === "jellykit"
                 ? state.jellykitMode === "light"
                 : pack === "liquid"
                     ? state.liquidMode === "light"
@@ -3290,19 +3280,6 @@ if (durum == "Aktif")
             lightBtn.classList.toggle("accent-soft", inClassic && isLight);
             document.querySelectorAll(".jellykit-mini-preview").forEach((el) => { el.dataset.mode = state.jellykitMode; });
             document.querySelectorAll(".lg-mini").forEach((el) => { el.dataset.mode = state.liquidMode; });
-            document.querySelectorAll(".rb-mini").forEach(el => { el.dataset.mode = state.reactBitsMode; });
-            const rbApplyLabel = document.querySelector(".rb-featured-heading b");
-            if (rbApplyLabel) rbApplyLabel.textContent = pack === "reactbits" ? "Aktif ✓" : "Uygula";
-            document.querySelectorAll("[data-rb-mode]").forEach(btn => {
-                const active = pack === "reactbits" && btn.dataset.rbMode === state.reactBitsMode;
-                btn.classList.toggle("is-active", active);
-                btn.setAttribute("aria-pressed", String(active));
-            });
-            document.querySelectorAll("[data-rb-palette]").forEach(btn => {
-                const active = pack === "reactbits" && btn.dataset.rbPalette === state.reactBitsPalette;
-                btn.classList.toggle("is-active", active);
-                btn.setAttribute("aria-pressed", String(active));
-            });
             const liquidAccentInput = document.getElementById("liquid-accent-input");
             if (liquidAccentInput) { liquidAccentInput.value = normalizeLiquidAccent(state.liquidAccent); syncLiquidColorPicker(liquidAccentInput); }
             document.querySelectorAll("[data-liquid-accent]").forEach((btn) => {
@@ -5228,7 +5205,6 @@ if (durum == "Aktif")
             sakura:   { light: true,  accent: { main: "#ec4899", rgb: "236, 72, 153",  sec: "#c084fc" } },
             jellykit: { light: false, accent: { main: "#e6c566", rgb: "230, 197, 102", sec: "#86d1ae" } },
             liquid:   { light: false, accent: { main: "#3291ff", rgb: "50, 145, 255",  sec: "#7cb0ff" } },
-            reactbits: { light: false, accent: reactBitsAccent("dark", "violet") },
             custom:   { light: false, accent: { main: "#38bdf8", rgb: "56, 189, 248",  sec: "#818cf8" } },
         };
         function renderPackBg(pack) {
@@ -5238,13 +5214,12 @@ if (durum == "Aktif")
             document.querySelectorAll("[data-pack-btn]").forEach((b) => {
                 const pId = b.dataset.packBtn;
                 const on = pId === pack;
-                const isFeatured = pId === "jellykit" || pId === "liquid" || pId === "reactbits";
+                const isFeatured = pId === "jellykit" || pId === "liquid";
                 b.classList.toggle("ring-2", on && !isFeatured);
                 b.classList.toggle("ring-white", on && !isFeatured);
                 b.classList.toggle("ring-pink-400", false);
                 b.classList.toggle("jellykit-active", on && pId === "jellykit");
                 b.classList.toggle("lg-active", on && pId === "liquid");
-                b.classList.toggle("rb-active", on && pId === "reactbits");
                 b.setAttribute("aria-pressed", String(on));
             });
         }
@@ -8066,11 +8041,6 @@ if (durum == "Aktif")
                 const change = () => { state.pack = "liquid"; state.liquidMode = mode; saveState(); applySettings(); };
                 turnTheme(from, change, samePack);
             };
-            const setReactBitsMode = (mode) => {
-                state.pack = "reactbits";
-                state.reactBitsMode = normalizeReactBitsMode(mode);
-                saveState(); applySettings();
-            };
             const setJellykitMode = (mode, from) => {
                 const samePack = state.pack === "jellykit";
                 if (samePack && state.jellykitMode === mode) return;
@@ -8106,10 +8076,6 @@ if (durum == "Aktif")
             matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", e => { if (e.matches) cancelWeekTransitions(); });
             document.getElementById("quick-theme-btn").addEventListener("click", (e) => {
                 const from = e.currentTarget;
-                if (state.pack === "reactbits") {
-                    setReactBitsMode(state.reactBitsMode === "light" ? "dark" : "light");
-                    return;
-                }
                 if (state.pack === "liquid") {
                     setLiquidMode(state.liquidMode === "light" ? "dark" : "light", from);
                     return;
@@ -8711,15 +8677,6 @@ if (durum == "Aktif")
 
             // Tema paketi seçimi
             document.getElementById("settings-drawer").addEventListener("click", (e) => {
-                const rbMode = e.target.closest("[data-rb-mode]");
-                if (rbMode) { setReactBitsMode(rbMode.dataset.rbMode); return; }
-                const rbPalette = e.target.closest("[data-rb-palette]");
-                if (rbPalette) {
-                    state.pack = "reactbits";
-                    state.reactBitsPalette = normalizeReactBitsPalette(rbPalette.dataset.rbPalette);
-                    saveState(); applySettings();
-                    return;
-                }
                 const liquidBtn = e.target.closest("[data-liquid-mode]");
                 if (liquidBtn) {
                     setLiquidMode(liquidBtn.dataset.liquidMode === "light" ? "light" : "dark", liquidBtn);
@@ -8734,13 +8691,11 @@ if (durum == "Aktif")
                 if (!b) return;
                 const nextPack = b.dataset.packBtn || "liquid";
                 state.pack = nextPack;
-                if (nextPack !== "jellykit" && nextPack !== "liquid" && nextPack !== "classic" && nextPack !== "reactbits") {
+                if (nextPack !== "jellykit" && nextPack !== "liquid" && nextPack !== "classic") {
                     state.theme = PACKS[nextPack]?.light ? "light" : "dark";
                 }
                 saveState(); applySettings();
-                const toastMsg = nextPack === "reactbits"
-                    ? "React Bits teması uygulandı."
-                    : nextPack === "liquid"
+                const toastMsg = nextPack === "liquid"
                     ? "Varsayılan LiquidGlass teması uygulandı."
                     : nextPack === "jellykit"
                         ? `Jellykit ${state.jellykitMode === "light" ? "açık" : "koyu"} görünümü uygulandı.`
@@ -8842,7 +8797,7 @@ if (durum == "Aktif")
                 previousSearchFocus = document.activeElement;
                 pal.classList.remove("hidden");
                 pal.classList.add("search-open");
-                const useGlass = state.pack !== "reactbits" && !state.simpleMode && !!window.ktuGlassSearch;
+                const useGlass = !state.simpleMode && !!window.ktuGlassSearch;
                 glassHost.hidden = !useGlass; fallbackHost.hidden = useGlass;
                 if (useGlass) {
                     const items = buildItems();
