@@ -24,11 +24,17 @@ A self-built, license-gated study platform for the "Programming Fundamentals" (C
 This started as a single static `index.html`, with all content and license checks living entirely in the browser. It has since been re-architected around one rule: **nothing the license gate protects should ever reach a browser that hasn't passed the gate.**
 
 - **Frontend** — vanilla JS (ES modules) + Tailwind, talking to Firebase only for public/admin-authenticated data.
-- **License verification & content delivery** — a Vercel serverless function (`api/content.js`) using the Firebase Admin SDK. The valid-key list and the course content live only on the server; a client only ever receives content after its key (or stored session) has been verified server-side.
+- **License verification & content delivery** — a Vercel serverless function (`api/content.js`) using the Firebase Admin SDK. The valid-key list and the course content live only on the server; a client only ever receives content after its key, stored session or limited exam invitation has been verified server-side.
 - **Google progress sync** — `api/progress.js` verifies Firebase ID tokens and stores merged lesson progress, quiz results, study state, and personal notes in `user_progress/{uid}`. Demo and non-Google sessions remain local-only; Firestore rules are unchanged.
-- **Firestore Security Rules** — lock content/license collections (`course_content`, `access_keys`, `temp_keys`, `rate_limits`) to the admin UID; the browser never accesses them directly. Per-user progress is also server-only through the Admin SDK.
+- **Firestore Security Rules** — lock content/license collections (`course_content`, `access_keys`, `temp_keys`, `rate_limits`) to the admin UID; only the authenticated admin panel uses these collections directly. Per-user progress is also server-only through the Admin SDK.
 - **Abuse protection** — per-IP rate limiting on the license endpoint, escalating to a 24-hour auto-expiring ban (with a manual "unban" control in the admin panel) after repeated failed attempts.
 - **Realtime admin sync** — the admin panel still gets Firestore's live listeners for instant updates across keys, content, and presence, since it's authenticated and rule-scoped.
+
+## Exam invitations
+
+In `#admin`, open **Sınav misafir erişimi**. Create a link, set start and end in Türkiye time, then enable sharing. Newly created and rotated links start disabled. Copy the URL from the domain that students will use. Each host has its own admin-only `course_content/exam_invite_<host>` document, so a preview link does not enable production.
+
+Anyone with the link during its active window receives only final preparation tasks and questions. Full licenses take precedence. Expiry is checked on the server and in the page. Open pages recheck every 30 seconds for early closure or rotation. Content already downloaded cannot be recalled. The count estimates distinct browser IDs per link, not verified individuals. Hashed visit records in the document’s `visits` subcollection carry an `expiresAt` date. Automatic deletion requires a Firestore TTL policy if desired.
 
 ## Tech stack
 

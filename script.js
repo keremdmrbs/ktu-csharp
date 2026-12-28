@@ -1,3 +1,4 @@
+import { invitePanel, setupInvites } from "./exam-admin.js";
 
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getFirestore, doc, serverTimestamp, collection, query, orderBy, limit, onSnapshot, setDoc, addDoc, updateDoc, deleteDoc, arrayUnion, increment } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
@@ -1741,7 +1742,7 @@ class Program
                     status: response.status,
                     message: response.status === 429
                         ? "Çok fazla deneme yaptınız, 1 dakika sonra tekrar deneyin."
-                        : response.status === 403
+                        : response.status === 403 && !payload.examToken
                             ? "Çok fazla başarısız deneme nedeniyle erişiminiz 24 saat engellendi."
                             : result.error || "Lisans doğrulanamadı."
                 };
@@ -2759,7 +2760,7 @@ if (durum == "Aktif")
             keyModal.classList.add("hidden");
             keyModal.classList.remove("flex");
             refreshAllViews();
-            showToast("Misafir önizleme moduna geçildi.", true);
+            if (!examSession) showToast("Misafir önizleme moduna geçildi.", true);
         }
 
         function updateLicenseUI() {
@@ -2864,6 +2865,7 @@ if (durum == "Aktif")
                 nameBlock.classList.add("hidden");
                 resetBlock.classList.add("hidden");
             }
+            inviteBanner();
         }
 
         // ---------------------------------------------------------------------
@@ -4016,11 +4018,88 @@ if (durum == "Aktif")
         function prepLevelClass(level) {
             return level === "Kolay" ? "prep-level-easy" : level === "Zor" ? "prep-level-hard" : "prep-level-medium";
         }
+        let examSession = null;
+        let inviteGeneration = 0;
+        function stopInvite() {
+            inviteGeneration++;
+            if (!examSession) return;
+            clearInterval(examSession.clock);
+            clearInterval(examSession.poll);
+            examSession = null;
+            FINAL_PREP_TASKS = [];
+            FINAL_PREP_QUESTIONS = [];
+            for (const id of ["prep-task-list", "prep-task-title", "prep-task-desc", "prep-task-hint",
+                "prep-task-feedback", "prep-quiz-container"]) document.getElementById(id).replaceChildren();
+            document.getElementById("prep-code-editor").value = "";
+            updateLicenseUI();
+            renderFinalPrepPage();
+        }
+        function inviteBanner() {
+            if (!examSession) return;
+            const minutes = Math.max(0, Math.ceil((examSession.until - Date.now()) / 60000));
+            const time = [Math.floor(minutes / 1440) + " gün", Math.floor(minutes / 60) % 24 + " saat",
+                minutes % 60 + " dk"].filter(part => !part.startsWith("0 ")).join(" ");
+            document.getElementById("guest-banner-title").textContent = "Sınava Hazırlık";
+            document.getElementById("guest-banner-description").textContent = "· " + time + " kaldı";
+            if (!demoMode) {
+                document.getElementById("nav-license-text").textContent = "Sınav Misafiri";
+                document.getElementById("drawer-license-desc").textContent = "Sınava hazırlık açık. Diğer içerikler için lisans anahtarı gir.";
+            }
+        }
+        async function enterInvite() {
+            if (!location.hash.startsWith("#sinav/")) return;
+            if (state.authorized && !demoMode) {
+                switchPageView("prep");
+                return;
+            }
+            stopInvite();
+            const generation = inviteGeneration;
+            const examToken = location.hash.slice(7);
+            const deviceId = getDeviceId();
+            async function refresh(checkOnly) {
+                const sent = Date.now();
+                const result = await requestContentApi({ examToken, deviceId, checkOnly });
+                if (generation !== inviteGeneration || (state.authorized && !demoMode)) return;
+                if (!result.ok || !(result.remaining > Date.now() - sent)) {
+                    stopInvite();
+                    const message = result.message || "Sınav erişimi sona erdi.";
+                    const box = document.getElementById("key-error-box");
+                    box.textContent = message;
+                    box.classList.remove("hidden");
+                    showToast(message, true);
+                    return;
+                }
+                if (checkOnly) {
+                    examSession.until = sent + result.remaining;
+                    return;
+                }
+                FINAL_PREP_TASKS = result.tasks;
+                FINAL_PREP_QUESTIONS = result.questions;
+                if (!demoMode) state.guestMode = true;
+                examSession = {
+                    until: sent + result.remaining,
+                    clock: setInterval(() => {
+                        if (Date.now() >= examSession.until) {
+                            stopInvite();
+                            showToast("Sınav erişimi sona erdi.", true);
+                        } else inviteBanner();
+                    }, 1000),
+                    poll: setInterval(() => refresh(true), 30000)
+                };
+                document.body.classList.remove("content-locked");
+                document.getElementById("key-modal").classList.add("hidden");
+                document.getElementById("key-modal").classList.remove("flex");
+                updateLicenseUI();
+                switchPageView("prep");
+            }
+            await refresh(false);
+        }
+
         function renderFinalPrepPage() {
             const content = document.getElementById("prep-content");
             const lock = document.getElementById("prep-guest-lock");
             if (!content || !lock) return;
-            if (!state.authorized) {
+            if (!state.authorized && !examSession) {
                 content.classList.add("hidden");
                 lock.classList.remove("hidden");
                 return;
@@ -4139,6 +4218,7 @@ if (durum == "Aktif")
         }
 
         function switchPageView(page, scrollTargetId = null) {
+            if (examSession && !state.authorized && page !== "home" && page !== "prep") return openLicenseModal(true);
             currentPageView = page;
             if (page !== "home") cancelWeekTransitions();
             const views = {
@@ -4209,6 +4289,7 @@ if (durum == "Aktif")
             }
         }
         function openStudy(mode) {
+            if (examSession && !state.authorized) return openLicenseModal(true);
             if (mode) studyUi.mode = mode;
             currentPageView = "study";
             cancelWeekTransitions();
@@ -5856,6 +5937,7 @@ if (durum == "Aktif")
         }
 
         function updateLicenseStateFromApi(result) {
+            stopInvite();
             demoMode = result.isDemo === true;
             state.demoMode = demoMode;
             state.googleLinked = result.isGoogleLinked === true;
@@ -6245,7 +6327,16 @@ if (durum == "Aktif")
         const trDate = () => new Date().toLocaleDateString("tr-TR", { day: "2-digit", month: "long", year: "numeric" });
         const IN = "w-full px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-sm text-slate-100 outline-none focus:border-sky-400";
         const BT = "px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer transition hover:brightness-110 ";
-        const sect = (title, body) => `<section class="rounded-2xl bg-white/5 border border-white/10 p-4 sm:p-5 space-y-3"><h2 class="text-sm font-bold text-white">${title}</h2>${body}</section>`;
+        const sect = (title, body, id = "") => `
+            <details ${id ? `id="${id}"` : ""} class="${id ? "hidden " : ""}group rounded-2xl bg-white/5 border border-white/10">
+                <summary class="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 rounded-2xl cursor-pointer list-none [&::-webkit-details-marker]:hidden text-sm font-bold text-white hover:bg-white/5 focus-visible:outline-sky-400">
+                    <h2>${title}</h2>
+                    <svg aria-hidden="true" class="w-4 h-4 shrink-0 text-slate-400 group-open:rotate-180 motion-safe:transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m6 9 6 6 6-6"/>
+                    </svg>
+                </summary>
+                <div class="px-4 sm:px-5 pb-4 space-y-3">${body}</div>
+            </details>`;
 
         function buildAdmin() {
             if (A("admin-root")) return;
@@ -6267,7 +6358,7 @@ if (durum == "Aktif")
                   <button class="${BT}bg-sky-500 text-slate-950 w-full">Giriş Yap</button>
                   <p id="admin-login-err" class="text-xs text-rose-300 hidden"></p>
                 </form>
-                <div id="admin-panel" class="space-y-5 hidden">
+                <div id="admin-panel" class="space-y-2 hidden">
                   ${sect("Canlı Ziyaretçi Takibi", `
                     <div id="pr-summary" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
                     <div class="grid sm:grid-cols-[1fr_auto] gap-2">
@@ -6276,33 +6367,7 @@ if (durum == "Aktif")
                     </div>
                     <div id="pr-list" class="space-y-2 max-h-[32rem] overflow-y-auto pr-1"></div>
                     <p class="text-[11px] text-slate-500 leading-relaxed">Çevrimiçi: son ~2,5 dakika içinde sinyal gelen cihazlar. Süre: sekme açık ve görünürken geçen aktif süredir. Yönetici olarak giriş yapmışken kendi ziyaretin sayılmaz.</p>`)}
-                  ${sect("Ders Notu Ekle (Otomatik Kod & Çıktı Üretici)", `
-                    <div class="grid sm:grid-cols-2 gap-2">
-                      <input id="al-title" placeholder="Ders Başlığı (Örn: For Döngüsü Temelleri)" class="${IN}">
-                      <input id="al-tag" placeholder="Etiket (Örn: Döngüler)" class="${IN}">
-                    </div>
-                    <div class="grid sm:grid-cols-2 gap-2">
-                      <select id="al-week" class="${IN}"></select>
-                      <button type="button" data-act="lesson-auto-gen" class="${BT}bg-indigo-500/25 border border-indigo-400/40 text-indigo-200">✨ Başlıktan Metin, Kod & Çıktı Oluştur</button>
-                    </div>
-                    <textarea id="al-summary" rows="2" placeholder="Ders açıklaması / özeti..." class="${IN}"></textarea>
-                    <div class="grid sm:grid-cols-2 gap-2">
-                      <div>
-                        <label class="block text-[11px] text-slate-400 mb-1 font-mono">C# Kod Bloğu (Program.cs)</label>
-                        <textarea id="al-code" rows="6" placeholder="// C# kodu buraya..." class="${IN} font-mono text-xs"></textarea>
-                      </div>
-                      <div>
-                        <div class="flex items-center justify-between mb-1">
-                          <label class="text-[11px] text-slate-400 font-mono">Konsol Çıktısı</label>
-                          <button type="button" data-act="lesson-sim-out" class="text-[11px] text-sky-400 hover:underline cursor-pointer">Koddan Çıktı Üret</button>
-                        </div>
-                        <textarea id="al-output" rows="6" placeholder="Konsol çıktısı..." class="${IN} font-mono text-xs"></textarea>
-                      </div>
-                    </div>
-                    <textarea id="al-notes" rows="2" placeholder="Önemli notlar (her satır bir madde)" class="${IN}"></textarea>
-                    <label class="flex items-center gap-2 text-xs text-slate-300"><input id="al-notify" type="checkbox" checked> Ekleyince bildirim de yayınla</label>
-                    <button data-act="lesson-add" class="${BT}bg-emerald-500 text-slate-950">Ders Notunu Yayınla</button>
-                    <div id="admin-lessons-list" class="space-y-2 pt-2"></div>`)}
+                  ${sect("Mevcut özel ders notları", `<div id="admin-lessons-list" class="space-y-2"></div>`, "admin-existing-lessons")}
                   ${sect("Geçici Sınıf Lisans Anahtarları", `
                     <div class="grid sm:grid-cols-3 gap-2">
                       <input id="tk-code" placeholder="Yeni geçici anahtar" class="${IN} font-mono uppercase">
@@ -6336,6 +6401,7 @@ if (durum == "Aktif")
                     <input id="ab-text" placeholder="Sitenin en üstünde görünecek kısa duyuru" maxlength="160" class="${IN}">
                     <select id="ab-level" class="${IN}"><option value="info">Bilgi (mavi)</option><option value="warn">Uyarı (sarı)</option><option value="urgent">Acil (kırmızı)</option></select>
                     <div class="flex gap-2"><button data-act="ann-save" class="${BT}bg-sky-500 text-slate-950">Yayınla</button><button data-act="ann-off" class="${BT}bg-white/10">Bandı Kapat</button></div>`)}
+                  ${sect("Sınav misafir erişimi", invitePanel(IN, BT))}
                   ${sect("Sınav Tarihleri", `<div id="admin-exams" class="space-y-4"></div>
                     <label class="flex items-center gap-2 text-xs text-slate-300"><input id="ae-notify" type="checkbox" checked> Kaydedince bildirim de yayınla</label>
                     <button data-act="save-exams" class="${BT}bg-sky-500 text-slate-950">Sınav Tarihlerini Kaydet</button>`)}
@@ -6474,47 +6540,6 @@ if (durum == "Aktif")
                         }
                         await setDoc(doc(db, "site_config", "exams"), { courses: OFFICIAL_COURSE_EXAMS, updatedAt: serverTimestamp() });
                         showToast("Veriler buluta aktarıldı.", true);
-                    } else if (act === "lesson-auto-gen") {
-                        const title = A("al-title").value.trim();
-                        if (!title) { showToast("Önce ders başlığını yaz.", true); return; }
-                        const gen = generateLessonFromTitle(title);
-                        if (!A("al-tag").value.trim()) A("al-tag").value = gen.tag;
-                        A("al-summary").value = gen.summary;
-                        A("al-code").value = gen.code;
-                        A("al-output").value = gen.output;
-                        A("al-notes").value = gen.notes.join("\n");
-                        showToast("Başlığa göre metin, C# kodu ve çıktı oluşturuldu!");
-                    } else if (act === "lesson-sim-out") {
-                        const code = A("al-code").value;
-                        if (!code.trim()) { showToast("Önce C# kod bloğunu yaz.", true); return; }
-                        A("al-output").value = simulateCSharpOutput(code);
-                        showToast("Koddan konsol çıktısı üretildi.");
-                    } else if (act === "lesson-add") {
-                        const title = A("al-title").value.trim();
-                        if (!title) { showToast("Ders başlığı gerekli.", true); return; }
-                        const code = A("al-code").value.trim() || generateLessonFromTitle(title).code;
-                        const output = A("al-output").value.trim() || simulateCSharpOutput(code);
-                        const summary = A("al-summary").value.trim() || `${title} konusunun C# sözdizimi, örnek uygulaması ve konsol çıktısı.`;
-                        const tag = A("al-tag").value.trim() || "Ders Notu";
-                        const weekId = A("al-week").value || "w1-2";
-                        const notes = A("al-notes").value.split("\n").map(x => x.trim()).filter(Boolean);
-                        await addDoc(collection(db, "custom_lessons"), {
-                            title, tag, weekId, summary, code, output, notes,
-                            createdAt: serverTimestamp()
-                        });
-                        if (A("al-notify").checked) {
-                            await addDoc(collection(db, "notifications"), {
-                                badgeTitle: "Yeni Ders Notu",
-                                category: "Notlar Güncellendi",
-                                title: `${title} eklendi`,
-                                date: trDate(),
-                                items: [summary],
-                                createdAt: serverTimestamp()
-                            });
-                        }
-                        A("al-title").value = ""; A("al-tag").value = ""; A("al-summary").value = "";
-                        A("al-code").value = ""; A("al-output").value = ""; A("al-notes").value = "";
-                        showToast("Yeni ders notu eklendi!", true);
                     } else if (act === "lesson-del") {
                         if (confirm("Bu ders notu silinsin mi?")) await deleteDoc(doc(db, "custom_lessons", id));
                     } else if (act === "tk-save") {
@@ -6554,7 +6579,9 @@ if (durum == "Aktif")
                 });
             });
 
+            const watchInvites = setupInvites(db, showToast);
             onAuthStateChanged(auth, (user) => {
+                watchInvites(user);
                 A("admin-login").classList.toggle("hidden", !!user);
                 A("admin-panel").classList.toggle("hidden", !user);
                 A("admin-logout").classList.toggle("hidden", !user);
@@ -6587,7 +6614,7 @@ if (durum == "Aktif")
                     CLOUD_LESSONS = snap.docs.map((d) => ({ cloudDocId: d.id, id: "cl-" + d.id, ...d.data() }));
                     renderLessons();
                     updateProgressUI();
-                    if (adminOpen) renderAdminLessons();
+                    renderAdminLessons();
                 }, (error) => {
                     console.error("Yönetici özel dersleri okunamadı:", error);
                 });
@@ -6800,98 +6827,18 @@ if (durum == "Aktif")
             }).join("") : `<p class="text-xs text-slate-400">${all.length ? "Aramayla eşleşen ziyaretçi yok." : "Henüz kayıtlı ziyaretçi yok. Birisi siteyi açtığında burada görünür."}</p>`;
         }
 
-        function simulateCSharpOutput(code) {
-            const lines = [];
-            const vars = { ogrenci: "{isim}", okul: "KTÜ Trabzon MYO" };
-            code.split(/\r?\n/).forEach(raw => {
-                const line = raw.trim();
-                const assign = line.match(/^(?:const\s+)?(?:int|double|string|char|bool)\s+(\w+)\s*=\s*(.+);$/);
-                if (assign) {
-                    let val = assign[2].trim().replace(/^["']|["']$/g, "");
-                    vars[assign[1]] = val;
-                }
-                const wl = line.match(/Console\.Write(Line)?\s*\((.+)\)\s*;/);
-                if (wl) {
-                    let expr = wl[2].trim();
-                    if (expr.startsWith('$"') && expr.endsWith('"')) {
-                        expr = expr.slice(2, -1).replace(/\{(\w+)\}/g, (_, k) => vars[k] !== undefined ? vars[k] : `{${k}}`);
-                    } else if (expr.startsWith('"') && expr.endsWith('"')) {
-                        expr = expr.slice(1, -1);
-                    } else if (vars[expr] !== undefined) {
-                        expr = vars[expr];
-                    }
-                    expr = expr.replace(/\\n/g, "\n").replace(/\\t/g, "\t").replace(/\\"/g, '"');
-                    lines.push(expr);
-                }
-            });
-            return lines.length ? lines.join("\n") : "Program başarıyla çalıştı. (Çıktı üretildi)";
-        }
-
-        function generateLessonFromTitle(title) {
-            const low = title.toLocaleLowerCase("tr");
-            if (low.includes("for")) {
-                return {
-                    tag: "Döngüler",
-                    summary: `${title}: Başlangıç, koşul ve artış adımlarıyla belirli sayıda tekrar eden işlemleri gerçekleştirme.`,
-                    code: `// ${title}\nstring ogrenci = "{isim}";\nfor (int i = 1; i <= 5; i++)\n{\n    Console.WriteLine($"{ogrenci} -> Adım: {i}");\n}`,
-                    output: `{isim} -> Adım: 1\n{isim} -> Adım: 2\n{isim} -> Adım: 3\n{isim} -> Adım: 4\n{isim} -> Adım: 5`,
-                    notes: [
-                        "for döngüsü tekrar sayısı önceden bilindiğinde en ideal döngü yapısıdır.",
-                        "Döngü sayacı (i) her tur sonunda artış miktarı kadar güncellenir."
-                    ]
-                };
-            }
-            if (low.includes("while")) {
-                return {
-                    tag: "Döngüler",
-                    summary: `${title}: Koşul doğru (true) olduğu sürece kod bloğunu tekrar tekrar çalıştıran döngü yapısı.`,
-                    code: `// ${title}\nint sayac = 1;\nwhile (sayac <= 3)\n{\n    Console.WriteLine($"Tur: {sayac}");\n    sayac++;\n}`,
-                    output: `Tur: 1\nTur: 2\nTur: 3`,
-                    notes: [
-                        "Sonsuz döngüye girmemek için döngü içinde koşulu değiştiren bir sayaç bulunmalıdır.",
-                        "do-while döngüsü koşul yanlış olsa bile bloğu en az 1 kez çalıştırır."
-                    ]
-                };
-            }
-            if (low.includes("dizi") || low.includes("array")) {
-                return {
-                    tag: "Diziler",
-                    summary: `${title}: Aynı veri tipindeki birden fazla değeri tek bir değişken adı altında indekslerle saklama.`,
-                    code: `// ${title}\nint[] notlar = { 75, 88, 92 };\nConsole.WriteLine($"İlk not: {notlar[0]} | Son not: {notlar[2]}");`,
-                    output: `İlk not: 75 | Son not: 92`,
-                    notes: [
-                        "C# dizilerinde indeks numarası daima 0'dan başlar.",
-                        "Dizi eleman sayısına .Length özelliği ile ulaşılır."
-                    ]
-                };
-            }
-            return {
-                tag: "C# Konu Anlatımı",
-                summary: `${title} konusunun temel çalışma mantığı, C# kod örneği ve konsol çıktısı.`,
-                code: `// ${title}\nstring ogrenci = "{isim}";\nstring konu = "${title.replace(/"/g, "'")}";\nConsole.WriteLine($"Öğrenci: {ogrenci} | Konu: {konu}");`,
-                output: `Öğrenci: {isim} | Konu: ${title}`,
-                notes: [
-                    `${title} yapısında noktalı virgül (;) ve süslü parantez ({}) kullanımına dikkat edilmelidir.`,
-                    "Kod örneklerini Visual Studio ortamında test ederek pekiştirebilirsin."
-                ]
-            };
-        }
-
         function renderAdminLessons() {
-            const weekSel = A("al-week");
-            if (weekSel) {
-                weekSel.innerHTML = ALL_WEEKS.map(w => `<option value="${escapeHtml(w.id)}">${escapeHtml(w.label)} (${escapeHtml(w.id)})</option>`).join("");
-            }
             const el = A("admin-lessons-list");
             if (!el) return;
-            el.innerHTML = CLOUD_LESSONS.length ? CLOUD_LESSONS.map(l => `
+            A("admin-existing-lessons").classList.toggle("hidden", !CLOUD_LESSONS.length);
+            el.innerHTML = CLOUD_LESSONS.map(l => `
                 <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-black/30 text-xs">
                   <div class="min-w-0">
                     <div class="font-semibold text-white truncate">${escapeHtml(l.title)}</div>
                     <div class="text-slate-400">${escapeHtml(l.tag || "")} • Hafta: ${escapeHtml(l.weekId || "w1-2")}</div>
                   </div>
                   <button data-act="lesson-del" data-id="${escapeHtml(l.cloudDocId)}" class="${BT}bg-rose-500/20 text-rose-300 shrink-0">Sil</button>
-                </div>`).join("") : `<p class="text-xs text-slate-500">Henüz panelden eklenmiş özel ders notu yok.</p>`;
+                </div>`).join("");
         }
 
         function renderAdminTempKeys() {
@@ -7334,7 +7281,9 @@ if (durum == "Aktif")
             setInterval(updateDynamicGreeting, 15 * 60 * 1000);
             initCursorAndMagnetic();
             startCloudSync();
-            void restoreStoredLicense().then(() => maybeShowGoogleLinkPrompt());
+            const restored = restoreStoredLicense();
+            void restored.then(() => { maybeShowGoogleLinkPrompt(); return enterInvite(); });
+            window.addEventListener("hashchange", () => { void restored.then(enterInvite); });
             void licenseAuthReady.then(() => {
                 if (!licenseAuth) return;
                 onAuthStateChanged(licenseAuth, (user) => {
@@ -7678,7 +7627,7 @@ if (durum == "Aktif")
             document.getElementById("onboarding-theme-btn").addEventListener("click", () => { finishOnboarding(); openThemeCreator(); });
 
             checkTempLicenseExpiry(false);
-            if (state.authorized || state.guestMode) {
+            if (state.authorized || (state.guestMode && !location.hash.startsWith("#sinav/"))) {
                 document.body.classList.remove("content-locked");
                 keyModal.classList.add("hidden");
                 keyModal.classList.remove("flex");
