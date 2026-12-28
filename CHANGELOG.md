@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.18.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.17.1...v1.18.0) (2026-12-28)
+
+
+### Features
+
+* add opt-in, scheduled exam-only guest links and admin controls ([62a5624](https://github.com/keremdmrbs/ktu-csharp/commit/62a5624af45b0f2f266987caf14e8423f7d1dd97))
+* **admin:** make each dashboard section independently collapsible ([f9a0c62](https://github.com/keremdmrbs/ktu-csharp/commit/f9a0c624f61f99f475af96d11bb6170dddde36b8))
+
 ## [1.17.1](https://github.com/keremdmrbs/ktu-csharp/compare/v1.17.0...v1.17.1) (2026-12-27)
 
 
