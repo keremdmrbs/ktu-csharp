@@ -118,7 +118,8 @@ html.light #mobile-ui-dock [role="tablist"] [data-glass-highlight] { background:
 /* Native fallback: same capsule, proportions and accent; no animation or GPU. */
 html.mobile-ui-mode #mobile-ui-dock:not(.ktu-tabbar-active) {
     height: 62px;
-    padding: 4px 8px;
+    padding: 4px;
+    align-items: stretch;
     gap: 0;
     border-radius: 999px;
     background: #171717;
@@ -131,6 +132,12 @@ html.mobile-ui-mode.light #mobile-ui-dock:not(.ktu-tabbar-active) {
 html.mobile-ui-mode #mobile-ui-dock:not(.ktu-tabbar-active) > .m-dock-btn {
     flex: 1 1 0%;
     min-width: 0;
+    min-height: 0;
+    align-self: stretch;
+    margin: 0;
+    border: 0;
+    border-radius: 999px;
+    transform: none;
     padding: 1px 2px 0;
     gap: 1px;
     font-size: 10px;
