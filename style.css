@@ -4130,3 +4130,70 @@ html.simple-mode button[data-swatch-shape]:hover { transform:none; }
 /* Limit the decorative footer-lens shadow so it cannot create a phantom
    scrollbar; the 9px paint margin keeps the glass swell visible. */
 .ktu-color-footer { overflow:clip; overflow-clip-margin:9px; }
+
+/* Mobile exam preparation: use the available width, keep the labels above the
+   question, and avoid creating a separate heavy compositor layer per card. */
+html:is(.mobile-device,.mobile-ui-mode) [data-lg18-open] { display:none !important; }
+@media (max-width: 767px) {
+    #prep-page-view { perspective:none; min-width:0; overflow-wrap:anywhere; }
+    html[data-pack="liquid"] #prep-page-view > * { width:100%; padding:14px !important; }
+    html[data-pack="liquid"] #prep-page-view > #prep-content { padding:0 !important; border:0 !important; }
+    html[data-pack="liquid"] #prep-page-view > #prep-content::before,
+    html[data-pack="liquid"] #prep-page-view > #prep-content::after { content:none !important; }
+    #prep-page-view > :not([hidden]) ~ :not([hidden]) { margin-top:12px; }
+    #prep-content, #prep-code-panel, #prep-test-panel, #prep-quiz-container { min-width:0; max-width:100%; }
+    #prep-code-panel, #prep-test-panel { padding:12px !important; }
+    #prep-mode-tabs { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,1fr); gap:8px; }
+    #prep-mode-tabs button { min-width:0; min-height:44px; padding:9px 7px; font-size:12px; line-height:1.25; text-align:center; }
+    #prep-test-panel .prep-test-summary { gap:10px; }
+    #prep-test-panel .prep-score-box {
+        display:flex; justify-content:space-between; align-items:center; gap:8px;
+        border:1px solid rgba(var(--accent-rgb),.2); border-radius:12px;
+        padding:8px 12px; background:rgba(var(--accent-rgb),.07);
+    }
+    #prep-test-panel #prep-test-score { font-size:1.25rem; line-height:1.3; }
+    #prep-test-panel .prep-difficulty-counts { gap:6px; }
+    #prep-test-panel .prep-difficulty-counts > div { padding:8px 10px; min-width:0; }
+    #prep-test-panel .prep-test-toolbar { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
+    #prep-test-filters { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
+    #prep-test-filters button { min-width:0; min-height:40px; padding:7px 2px; font-size:11px; line-height:1.2; white-space:normal; }
+    #prep-test-panel .prep-test-actions { justify-content:space-between; flex-wrap:wrap; gap:6px; }
+    #prep-quiz-container { display:grid; gap:12px; }
+    #prep-quiz-container .prep-question-card {
+        min-width:0; padding:12px; margin:0; content-visibility:auto;
+        contain-intrinsic-size:auto 340px;
+    }
+    #prep-quiz-container .prep-question-header { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:8px; }
+    #prep-quiz-container .prep-question-header .prep-level-pill { justify-self:start; }
+    #prep-quiz-container .prep-question-header h3 { grid-column:1/-1; min-width:0; overflow-wrap:anywhere; text-wrap:wrap !important; line-height:1.45; margin:2px 0 0; }
+    #prep-quiz-container .prep-question-option { min-width:0; min-height:44px; height:auto; padding:11px; gap:9px; align-items:center; }
+    #prep-quiz-container .prep-question-option > span:last-child { min-width:0; overflow-wrap:anywhere; }
+    #prep-page-view #prep-task-list { display:grid; grid-auto-flow:column; grid-template-columns:none; grid-auto-columns:minmax(132px,46%); overflow-x:auto; scroll-snap-type:x proximity; padding:2px 2px 6px; gap:8px; }
+    #prep-task-list [data-prep-task] { min-height:72px; padding:10px; scroll-snap-align:start; }
+    #prep-code-panel #prep-code-editor { min-width:0; min-height:230px; padding:13px; font-size:16px; line-height:1.5; }
+}
+/* The mobile layout uses lightweight, static glass highlights instead of
+   continuous full-page refraction and expensive blur while scrolling. */
+html:is(.mobile-device,.mobile-ui-mode):not(.simple-mode) [data-ktu-glass]:not([data-glass-ready]),
+html.mobile-ui-mode[data-pack="liquid"].lg-scrolled header.sticky {
+    -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+}
+html.mobile-ui-mode[data-pack="liquid"].lg-scrolled header.sticky { background:var(--lg-bg) !important; }
+html.mobile-ui-mode #prep-page-view, html.mobile-ui-mode #prep-page-view > *,
+html.mobile-ui-mode #prep-task-list [data-prep-task] { animation:none !important; filter:none !important; }
+html.mobile-ui-mode .lg-hero::after,
+html.mobile-ui-mode .ready-mark::after,
+html.mobile-ui-mode .accent-btn::after { animation:none !important; filter:none !important; }
+@media (prefers-reduced-motion:no-preference) {
+    html.mobile-ui-mode:not(.simple-mode) [data-ktu-glass]:not(:disabled) { transition:scale .16s ease-out, background-color .16s ease-out; }
+    html.mobile-ui-mode:not(.simple-mode) [data-ktu-glass]:not(:disabled):active { scale:.97; }
+}
+@media (max-width:767px) {
+    html.light #prep-test-panel .prep-difficulty-counts > div:nth-child(1) .text-emerald-300,
+    html.light #prep-test-panel .prep-level-easy { color:#065f46 !important; }
+    html.light #prep-test-panel .prep-difficulty-counts > div:nth-child(2) .text-amber-300,
+    html.light #prep-test-panel .prep-level-medium { color:#92400e !important; }
+    html.light #prep-test-panel .prep-difficulty-counts > div:nth-child(3) .text-rose-300,
+    html.light #prep-test-panel .prep-level-hard, html.light #prep-test-reset-btn { color:#9f1239 !important; }
+    html.light #prep-test-panel .prep-difficulty-counts > div { background:rgba(15,23,42,.035); border-color:rgba(15,23,42,.09); }
+}
