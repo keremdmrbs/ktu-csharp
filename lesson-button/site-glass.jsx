@@ -25,6 +25,11 @@ const FLOATING_OVERLAYS = '#key-modal, #welcome-modal, #onboarding-modal, #tour-
 const ALWAYS_EXCEPT = '#final-prep-fab, #notes-fab'
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
+// This bundle loads before script.js can apply the saved mobile preferences.
+const physicalMobile = navigator.userAgentData?.mobile ||
+    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(navigator.userAgent) ||
+    (matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 1 &&
+        Math.min(screen.width || 9999, screen.height || 9999, innerWidth || 9999) <= 840)
 const root = createRoot(document.createElement('div'))
 const keys = new WeakMap()
 let nextKey = 0
@@ -53,7 +58,7 @@ function appearance() {
         accent: activeAccent(),
         blur: normalizeLiquidBlur(html.style.getPropertyValue('--lg-appearance-blur')),
         transparency: normalizeLiquidTransparency(html.style.getPropertyValue('--lg-appearance-transparency')),
-        mobile: html.classList.contains('mobile-ui-mode')
+        mobile: html.classList.contains('mobile-ui-mode') || physicalMobile
     }
 }
 
@@ -107,7 +112,13 @@ function sync() {
     if (signature === previousSignature) return
     previousSignature = signature
     // Keep the host markers and CSS glass style; do not mount GPU layers without WebGL2.
-    if (window.ktuWebGL2?.available === false) return
+    // Use the CSS glass appearance in Mobile UI; a page-sized GPU snapshot
+    // and refraction per control are disproportionately expensive on phones.
+    // Unmount the previous portals as well when changing modes.
+    if (mobile || window.ktuWebGL2?.available === false) {
+        flushSync(() => root.render(null))
+        return
+    }
     const neutral = dark ? '#10131c' : '#f9fafc'
     const strong = dark ? '#f2f3f5' : '#141820'
     // Düğmenin var olan zemin/yazı kontrastına uygun cam rengi.

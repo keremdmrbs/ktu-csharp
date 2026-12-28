@@ -77,7 +77,7 @@ if (dock) {
     }
 
     function sync() {
-        const enabled = html.classList.contains('mobile-ui-mode') && !html.classList.contains('simple-mode')
+        const enabled = html.classList.contains('mobile-ui-mode') && !html.classList.contains('mobile-device') && !html.classList.contains('simple-mode') && window.ktuWebGL2?.available !== false
         if (enabled !== mounted) {
             mounted = enabled
             // No hidden GPU view remains when the mobile UI or Simple Mode is off.

@@ -3179,6 +3179,7 @@ if (durum == "Aktif")
 
             if (pack) html.dataset.pack = pack; else delete html.dataset.pack;
             html.classList.toggle("mobile-ui-mode", !!state.mobileUiMode);
+            html.classList.toggle("mobile-device", isMobileDev);
             renderPackBg(pack);
             paintCustomBg(cTheme);
             markActiveCustom();
@@ -4112,8 +4113,8 @@ if (durum == "Aktif")
             });
             document.getElementById("prep-code-panel").classList.toggle("hidden", finalPrepUi.mode !== "code");
             document.getElementById("prep-test-panel").classList.toggle("hidden", finalPrepUi.mode !== "test");
-            renderFinalPrepTask();
-            renderFinalPrepTest();
+            if (finalPrepUi.mode === "code") renderFinalPrepTask();
+            else renderFinalPrepTest();
         }
         function renderFinalPrepTask() {
             const list = document.getElementById("prep-task-list");
@@ -4137,7 +4138,7 @@ if (durum == "Aktif")
             document.getElementById("prep-task-status").textContent = finalPrepState.completed.includes(task.id) ? "Tamamlandı ✓ (yapı kontrolü)" : "Henüz tamamlanmadı";
             document.getElementById("prep-task-feedback").classList.add("hidden");
         }
-        function renderFinalPrepTest() {
+        function renderFinalPrepTest(updatedQuestion = null, updatedCard = null) {
             const host = document.getElementById("prep-quiz-container");
             if (!host) return;
             const answers = finalPrepState.answers || {};
@@ -4145,6 +4146,10 @@ if (durum == "Aktif")
             const correct = FINAL_PREP_QUESTIONS.filter((q) => answers[q.id] === q.correct).length;
             document.getElementById("prep-test-score").textContent = `${correct} / ${FINAL_PREP_QUESTIONS.length}`;
             document.getElementById("prep-test-progress").textContent = `${answered} / ${FINAL_PREP_QUESTIONS.length} cevaplandı`;
+            if (updatedQuestion && updatedCard && host.contains(updatedCard)) {
+                updatedCard.outerHTML = renderFinalPrepQuestion(updatedQuestion, answers);
+                return;
+            }
             document.getElementById("prep-count-easy").textContent = String(FINAL_PREP_QUESTIONS.filter((q) => q.level === "Kolay").length);
             document.getElementById("prep-count-medium").textContent = String(FINAL_PREP_QUESTIONS.filter((q) => q.level === "Orta").length);
             document.getElementById("prep-count-hard").textContent = String(FINAL_PREP_QUESTIONS.filter((q) => q.level === "Zor").length);
@@ -4153,23 +4158,24 @@ if (durum == "Aktif")
                 btn.className = "px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer " + (active ? "accent-soft" : "bg-white/5 border border-white/10 t-secondary");
             });
             const questions = FINAL_PREP_QUESTIONS.filter((q) => finalPrepUi.filter === "all" || q.level === finalPrepUi.filter);
-            host.innerHTML = questions.map((q) => {
-                const selected = answers[q.id];
-                const hasAnswered = selected !== undefined;
-                const number = FINAL_PREP_QUESTIONS.findIndex((x) => x.id === q.id) + 1;
-                const opts = q.options.map((opt, i) => {
-                    let cls = "bg-black/10 border-white/10 hover:border-white/25 t-primary";
-                    if (hasAnswered) {
-                        if (i === q.correct) cls = "bg-emerald-500/12 border-emerald-500/45 text-emerald-300";
-                        else if (i === selected) cls = "bg-rose-500/12 border-rose-500/45 text-rose-300";
-                        else cls = "bg-black/5 border-white/5 opacity-55 t-secondary";
-                    }
-                    return `<button type="button" data-prep-q="${q.id}" data-prep-opt="${i}" ${hasAnswered ? "disabled" : ""} class="prep-question-option w-full h-full text-left p-3.5 rounded-xl border text-xs sm:text-sm transition flex items-start gap-3 ${cls}"><span class="w-6 h-6 rounded-lg bg-white/10 flex items-center justify-center text-[11px] font-bold shrink-0">${String.fromCharCode(65 + i)}</span><span>${escapeHtml(opt)}</span></button>`;
-                }).join("");
-                const feedback = hasAnswered ? `<div class="rounded-xl p-3.5 text-xs leading-relaxed ${selected === q.correct ? "bg-emerald-500/10 border border-emerald-500/25 text-emerald-300" : "bg-amber-500/10 border border-amber-500/25 text-amber-200"}"><strong>${selected === q.correct ? "Doğru cevap." : "Doğru yanıt: " + String.fromCharCode(65 + q.correct) + "."}</strong> ${escapeHtml(q.explanation)}</div>` : "";
-                return `<article class="p-4 sm:p-5 rounded-2xl bg-white/5 border border-white/10 space-y-4"><div class="flex items-start gap-3"><span class="px-2.5 py-1 rounded-lg accent-soft font-mono text-xs font-bold shrink-0">S${String(number).padStart(2, "0")}</span><span class="prep-level-pill ${prepLevelClass(q.level)}">${q.level.toUpperCase()}</span><h3 class="text-sm sm:text-base font-semibold t-primary leading-snug">${escapeHtml(q.question)}</h3></div><div class="grid sm:grid-cols-2 gap-2.5">${opts}</div>${feedback}</article>`;
-            }).join("");
+            host.innerHTML = questions.map((q) => renderFinalPrepQuestion(q, answers)).join("");
             if (!questions.length) host.innerHTML = `<div class="p-5 rounded-2xl bg-white/5 border border-white/10 text-sm t-secondary">Bu zorluk düzeyinde soru bulunamadı.</div>`;
+        }
+        function renderFinalPrepQuestion(q, answers) {
+            const selected = answers[q.id];
+            const hasAnswered = selected !== undefined;
+            const number = FINAL_PREP_QUESTIONS.findIndex((x) => x.id === q.id) + 1;
+            const opts = q.options.map((opt, i) => {
+                let cls = "bg-black/10 border-white/10 hover:border-white/25 t-primary";
+                if (hasAnswered) {
+                    if (i === q.correct) cls = "bg-emerald-500/12 border-emerald-500/45 text-emerald-300";
+                    else if (i === selected) cls = "bg-rose-500/12 border-rose-500/45 text-rose-300";
+                    else cls = "bg-black/5 border-white/5 opacity-55 t-secondary";
+                }
+                return `<button type="button" data-prep-q="${q.id}" data-prep-opt="${i}" ${hasAnswered ? "disabled" : ""} class="prep-question-option w-full h-full text-left p-3.5 rounded-xl border text-xs sm:text-sm transition flex items-start gap-3 ${cls}"><span class="w-6 h-6 rounded-lg bg-white/10 flex items-center justify-center text-[11px] font-bold shrink-0">${String.fromCharCode(65 + i)}</span><span>${escapeHtml(opt)}</span></button>`;
+            }).join("");
+            const feedback = hasAnswered ? `<div class="rounded-xl p-3.5 text-xs leading-relaxed ${selected === q.correct ? "bg-emerald-500/10 border border-emerald-500/25 text-emerald-300" : "bg-amber-500/10 border border-amber-500/25 text-amber-200"}"><strong>${selected === q.correct ? "Doğru cevap." : "Doğru yanıt: " + String.fromCharCode(65 + q.correct) + "."}</strong> ${escapeHtml(q.explanation)}</div>` : "";
+            return `<article class="prep-question-card p-4 sm:p-5 rounded-2xl bg-white/5 border border-white/10 space-y-4"><div class="prep-question-header flex items-start gap-3"><span class="px-2.5 py-1 rounded-lg accent-soft font-mono text-xs font-bold shrink-0">S${String(number).padStart(2, "0")}</span><span class="prep-level-pill ${prepLevelClass(q.level)}">${q.level.toUpperCase()}</span><h3 class="text-sm sm:text-base font-semibold t-primary leading-snug">${escapeHtml(q.question)}</h3></div><div class="grid sm:grid-cols-2 gap-2.5">${opts}</div>${feedback}</article>`;
         }
         function checkFinalPrepTask() {
             const task = FINAL_PREP_TASKS[finalPrepUi.taskIndex];
@@ -7122,7 +7128,7 @@ if (durum == "Aktif")
             const onLeave = () => { tilt.style.transform = ""; };
 
             function open(manual) {
-                if (opened) return;
+                if (opened || detectMobileDevice() || state.mobileUiMode) return;
                 opened = true;
                 lastFocus = document.activeElement;
                 layer.classList.remove("closing");
@@ -7167,7 +7173,7 @@ if (durum == "Aktif")
 
             // Otomatik gösterim: daha önce görmemiş her kullanıcıya, kullanılan temadan bağımsız.
             function maybe() {
-                if (opened || seen()) return;
+                if (opened || seen() || detectMobileDevice() || state.mobileUiMode) return;
                 if (busy()) { setTimeout(maybe, 1800); return; }
                 open(false);
             }
@@ -7704,7 +7710,7 @@ if (durum == "Aktif")
                 if (!q || finalPrepState.answers[q.id] !== undefined) return;
                 finalPrepState.answers[q.id] = Number(b.dataset.prepOpt);
                 saveFinalPrepState();
-                renderFinalPrepTest();
+                renderFinalPrepTest(q, b.closest(".prep-question-card"));
             });
             document.getElementById("prep-test-reset-btn").addEventListener("click", () => {
                 if (!confirm("53 sorunun tüm yanıtları ve test skorun sıfırlansın mı?")) return;
@@ -8475,10 +8481,10 @@ if (durum == "Aktif")
                 }, 1400);
             }
 
-            let showFullscreenSuggestion = true;
+            let showFullscreenSuggestion = !detectMobileDevice();
             try {
                 const suggestionKey = "ktu_fullscreen_suggestion_shown_v1";
-                showFullscreenSuggestion = sessionStorage.getItem(suggestionKey) !== "1";
+                showFullscreenSuggestion = showFullscreenSuggestion && sessionStorage.getItem(suggestionKey) !== "1";
                 if (showFullscreenSuggestion) sessionStorage.setItem(suggestionKey, "1");
             } catch (error) {
                 console.warn("Tam ekran önerisi oturumda saklanamadı:", error);
