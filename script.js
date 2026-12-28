@@ -6358,33 +6358,10 @@ if (durum == "Aktif")
                     </div>
                     <div id="pr-list" class="space-y-2 max-h-[32rem] overflow-y-auto pr-1"></div>
                     <p class="text-[11px] text-slate-500 leading-relaxed">Çevrimiçi: son ~2,5 dakika içinde sinyal gelen cihazlar. Süre: sekme açık ve görünürken geçen aktif süredir. Yönetici olarak giriş yapmışken kendi ziyaretin sayılmaz.</p>`)}
-                  ${sect("Ders Notu Ekle (Otomatik Kod & Çıktı Üretici)", `
-                    <div class="grid sm:grid-cols-2 gap-2">
-                      <input id="al-title" placeholder="Ders Başlığı (Örn: For Döngüsü Temelleri)" class="${IN}">
-                      <input id="al-tag" placeholder="Etiket (Örn: Döngüler)" class="${IN}">
-                    </div>
-                    <div class="grid sm:grid-cols-2 gap-2">
-                      <select id="al-week" class="${IN}"></select>
-                      <button type="button" data-act="lesson-auto-gen" class="${BT}bg-indigo-500/25 border border-indigo-400/40 text-indigo-200">✨ Başlıktan Metin, Kod & Çıktı Oluştur</button>
-                    </div>
-                    <textarea id="al-summary" rows="2" placeholder="Ders açıklaması / özeti..." class="${IN}"></textarea>
-                    <div class="grid sm:grid-cols-2 gap-2">
-                      <div>
-                        <label class="block text-[11px] text-slate-400 mb-1 font-mono">C# Kod Bloğu (Program.cs)</label>
-                        <textarea id="al-code" rows="6" placeholder="// C# kodu buraya..." class="${IN} font-mono text-xs"></textarea>
-                      </div>
-                      <div>
-                        <div class="flex items-center justify-between mb-1">
-                          <label class="text-[11px] text-slate-400 font-mono">Konsol Çıktısı</label>
-                          <button type="button" data-act="lesson-sim-out" class="text-[11px] text-sky-400 hover:underline cursor-pointer">Koddan Çıktı Üret</button>
-                        </div>
-                        <textarea id="al-output" rows="6" placeholder="Konsol çıktısı..." class="${IN} font-mono text-xs"></textarea>
-                      </div>
-                    </div>
-                    <textarea id="al-notes" rows="2" placeholder="Önemli notlar (her satır bir madde)" class="${IN}"></textarea>
-                    <label class="flex items-center gap-2 text-xs text-slate-300"><input id="al-notify" type="checkbox" checked> Ekleyince bildirim de yayınla</label>
-                    <button data-act="lesson-add" class="${BT}bg-emerald-500 text-slate-950">Ders Notunu Yayınla</button>
-                    <div id="admin-lessons-list" class="space-y-2 pt-2"></div>`)}
+                  <details id="admin-existing-lessons" class="hidden rounded-2xl bg-white/5 border border-white/10 p-4 sm:p-5">
+                    <summary class="cursor-pointer text-sm font-bold text-white">Mevcut özel ders notları</summary>
+                    <div id="admin-lessons-list" class="space-y-2 pt-2"></div>
+                  </details>
                   ${sect("Geçici Sınıf Lisans Anahtarları", `
                     <div class="grid sm:grid-cols-3 gap-2">
                       <input id="tk-code" placeholder="Yeni geçici anahtar" class="${IN} font-mono uppercase">
@@ -6557,47 +6534,6 @@ if (durum == "Aktif")
                         }
                         await setDoc(doc(db, "site_config", "exams"), { courses: OFFICIAL_COURSE_EXAMS, updatedAt: serverTimestamp() });
                         showToast("Veriler buluta aktarıldı.", true);
-                    } else if (act === "lesson-auto-gen") {
-                        const title = A("al-title").value.trim();
-                        if (!title) { showToast("Önce ders başlığını yaz.", true); return; }
-                        const gen = generateLessonFromTitle(title);
-                        if (!A("al-tag").value.trim()) A("al-tag").value = gen.tag;
-                        A("al-summary").value = gen.summary;
-                        A("al-code").value = gen.code;
-                        A("al-output").value = gen.output;
-                        A("al-notes").value = gen.notes.join("\n");
-                        showToast("Başlığa göre metin, C# kodu ve çıktı oluşturuldu!");
-                    } else if (act === "lesson-sim-out") {
-                        const code = A("al-code").value;
-                        if (!code.trim()) { showToast("Önce C# kod bloğunu yaz.", true); return; }
-                        A("al-output").value = simulateCSharpOutput(code);
-                        showToast("Koddan konsol çıktısı üretildi.");
-                    } else if (act === "lesson-add") {
-                        const title = A("al-title").value.trim();
-                        if (!title) { showToast("Ders başlığı gerekli.", true); return; }
-                        const code = A("al-code").value.trim() || generateLessonFromTitle(title).code;
-                        const output = A("al-output").value.trim() || simulateCSharpOutput(code);
-                        const summary = A("al-summary").value.trim() || `${title} konusunun C# sözdizimi, örnek uygulaması ve konsol çıktısı.`;
-                        const tag = A("al-tag").value.trim() || "Ders Notu";
-                        const weekId = A("al-week").value || "w1-2";
-                        const notes = A("al-notes").value.split("\n").map(x => x.trim()).filter(Boolean);
-                        await addDoc(collection(db, "custom_lessons"), {
-                            title, tag, weekId, summary, code, output, notes,
-                            createdAt: serverTimestamp()
-                        });
-                        if (A("al-notify").checked) {
-                            await addDoc(collection(db, "notifications"), {
-                                badgeTitle: "Yeni Ders Notu",
-                                category: "Notlar Güncellendi",
-                                title: `${title} eklendi`,
-                                date: trDate(),
-                                items: [summary],
-                                createdAt: serverTimestamp()
-                            });
-                        }
-                        A("al-title").value = ""; A("al-tag").value = ""; A("al-summary").value = "";
-                        A("al-code").value = ""; A("al-output").value = ""; A("al-notes").value = "";
-                        showToast("Yeni ders notu eklendi!", true);
                     } else if (act === "lesson-del") {
                         if (confirm("Bu ders notu silinsin mi?")) await deleteDoc(doc(db, "custom_lessons", id));
                     } else if (act === "tk-save") {
@@ -6672,7 +6608,7 @@ if (durum == "Aktif")
                     CLOUD_LESSONS = snap.docs.map((d) => ({ cloudDocId: d.id, id: "cl-" + d.id, ...d.data() }));
                     renderLessons();
                     updateProgressUI();
-                    if (adminOpen) renderAdminLessons();
+                    renderAdminLessons();
                 }, (error) => {
                     console.error("Yönetici özel dersleri okunamadı:", error);
                 });
@@ -6885,98 +6821,18 @@ if (durum == "Aktif")
             }).join("") : `<p class="text-xs text-slate-400">${all.length ? "Aramayla eşleşen ziyaretçi yok." : "Henüz kayıtlı ziyaretçi yok. Birisi siteyi açtığında burada görünür."}</p>`;
         }
 
-        function simulateCSharpOutput(code) {
-            const lines = [];
-            const vars = { ogrenci: "{isim}", okul: "KTÜ Trabzon MYO" };
-            code.split(/\r?\n/).forEach(raw => {
-                const line = raw.trim();
-                const assign = line.match(/^(?:const\s+)?(?:int|double|string|char|bool)\s+(\w+)\s*=\s*(.+);$/);
-                if (assign) {
-                    let val = assign[2].trim().replace(/^["']|["']$/g, "");
-                    vars[assign[1]] = val;
-                }
-                const wl = line.match(/Console\.Write(Line)?\s*\((.+)\)\s*;/);
-                if (wl) {
-                    let expr = wl[2].trim();
-                    if (expr.startsWith('$"') && expr.endsWith('"')) {
-                        expr = expr.slice(2, -1).replace(/\{(\w+)\}/g, (_, k) => vars[k] !== undefined ? vars[k] : `{${k}}`);
-                    } else if (expr.startsWith('"') && expr.endsWith('"')) {
-                        expr = expr.slice(1, -1);
-                    } else if (vars[expr] !== undefined) {
-                        expr = vars[expr];
-                    }
-                    expr = expr.replace(/\\n/g, "\n").replace(/\\t/g, "\t").replace(/\\"/g, '"');
-                    lines.push(expr);
-                }
-            });
-            return lines.length ? lines.join("\n") : "Program başarıyla çalıştı. (Çıktı üretildi)";
-        }
-
-        function generateLessonFromTitle(title) {
-            const low = title.toLocaleLowerCase("tr");
-            if (low.includes("for")) {
-                return {
-                    tag: "Döngüler",
-                    summary: `${title}: Başlangıç, koşul ve artış adımlarıyla belirli sayıda tekrar eden işlemleri gerçekleştirme.`,
-                    code: `// ${title}\nstring ogrenci = "{isim}";\nfor (int i = 1; i <= 5; i++)\n{\n    Console.WriteLine($"{ogrenci} -> Adım: {i}");\n}`,
-                    output: `{isim} -> Adım: 1\n{isim} -> Adım: 2\n{isim} -> Adım: 3\n{isim} -> Adım: 4\n{isim} -> Adım: 5`,
-                    notes: [
-                        "for döngüsü tekrar sayısı önceden bilindiğinde en ideal döngü yapısıdır.",
-                        "Döngü sayacı (i) her tur sonunda artış miktarı kadar güncellenir."
-                    ]
-                };
-            }
-            if (low.includes("while")) {
-                return {
-                    tag: "Döngüler",
-                    summary: `${title}: Koşul doğru (true) olduğu sürece kod bloğunu tekrar tekrar çalıştıran döngü yapısı.`,
-                    code: `// ${title}\nint sayac = 1;\nwhile (sayac <= 3)\n{\n    Console.WriteLine($"Tur: {sayac}");\n    sayac++;\n}`,
-                    output: `Tur: 1\nTur: 2\nTur: 3`,
-                    notes: [
-                        "Sonsuz döngüye girmemek için döngü içinde koşulu değiştiren bir sayaç bulunmalıdır.",
-                        "do-while döngüsü koşul yanlış olsa bile bloğu en az 1 kez çalıştırır."
-                    ]
-                };
-            }
-            if (low.includes("dizi") || low.includes("array")) {
-                return {
-                    tag: "Diziler",
-                    summary: `${title}: Aynı veri tipindeki birden fazla değeri tek bir değişken adı altında indekslerle saklama.`,
-                    code: `// ${title}\nint[] notlar = { 75, 88, 92 };\nConsole.WriteLine($"İlk not: {notlar[0]} | Son not: {notlar[2]}");`,
-                    output: `İlk not: 75 | Son not: 92`,
-                    notes: [
-                        "C# dizilerinde indeks numarası daima 0'dan başlar.",
-                        "Dizi eleman sayısına .Length özelliği ile ulaşılır."
-                    ]
-                };
-            }
-            return {
-                tag: "C# Konu Anlatımı",
-                summary: `${title} konusunun temel çalışma mantığı, C# kod örneği ve konsol çıktısı.`,
-                code: `// ${title}\nstring ogrenci = "{isim}";\nstring konu = "${title.replace(/"/g, "'")}";\nConsole.WriteLine($"Öğrenci: {ogrenci} | Konu: {konu}");`,
-                output: `Öğrenci: {isim} | Konu: ${title}`,
-                notes: [
-                    `${title} yapısında noktalı virgül (;) ve süslü parantez ({}) kullanımına dikkat edilmelidir.`,
-                    "Kod örneklerini Visual Studio ortamında test ederek pekiştirebilirsin."
-                ]
-            };
-        }
-
         function renderAdminLessons() {
-            const weekSel = A("al-week");
-            if (weekSel) {
-                weekSel.innerHTML = ALL_WEEKS.map(w => `<option value="${escapeHtml(w.id)}">${escapeHtml(w.label)} (${escapeHtml(w.id)})</option>`).join("");
-            }
             const el = A("admin-lessons-list");
             if (!el) return;
-            el.innerHTML = CLOUD_LESSONS.length ? CLOUD_LESSONS.map(l => `
+            A("admin-existing-lessons").classList.toggle("hidden", !CLOUD_LESSONS.length);
+            el.innerHTML = CLOUD_LESSONS.map(l => `
                 <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-black/30 text-xs">
                   <div class="min-w-0">
                     <div class="font-semibold text-white truncate">${escapeHtml(l.title)}</div>
                     <div class="text-slate-400">${escapeHtml(l.tag || "")} • Hafta: ${escapeHtml(l.weekId || "w1-2")}</div>
                   </div>
                   <button data-act="lesson-del" data-id="${escapeHtml(l.cloudDocId)}" class="${BT}bg-rose-500/20 text-rose-300 shrink-0">Sil</button>
-                </div>`).join("") : `<p class="text-xs text-slate-500">Henüz panelden eklenmiş özel ders notu yok.</p>`;
+                </div>`).join("");
         }
 
         function renderAdminTempKeys() {
