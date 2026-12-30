@@ -6367,10 +6367,18 @@ if (durum == "Aktif")
                 <div id="admin-panel" class="space-y-2 hidden">
                   ${sect("Canlı Ziyaretçi Takibi", `
                     <div id="pr-summary" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
-                    <div class="grid sm:grid-cols-[1fr_auto] gap-2">
-                      <input id="pr-search" placeholder="İsim, cihaz veya anahtar ara..." class="${IN}">
-                      <select id="pr-filter" class="${IN}"><option value="all">Hepsi</option><option value="online">Çevrimiçi</option><option value="offline">Çevrimdışı</option></select>
+                    <div class="grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] gap-2">
+                      <input id="pr-search" aria-label="Ziyaretçi ara" placeholder="İsim, cihaz veya anahtar ara..." class="${IN} col-span-2 sm:col-span-1 min-w-0">
+                      <select id="pr-filter" aria-label="Çevrimiçi durumu" class="${IN} min-w-0"><option value="all">Tüm durumlar</option><option value="online">Çevrimiçi</option><option value="offline">Çevrimdışı</option></select>
+                      <select id="pr-kind-filter" aria-label="Ziyaretçi türü" class="${IN} min-w-0">
+                        <option value="all">Tüm ziyaretçiler</option>
+                        <option value="licensed">Misafirleri gizle</option>
+                        <option value="guest">Sadece misafirler</option>
+                        <option value="temp">Geçici lisanslılar</option>
+                        <option value="key">Tek kullanımlık lisanslılar</option>
+                      </select>
                     </div>
+                    <p id="pr-filter-count" class="text-[11px] text-slate-400" aria-live="polite"></p>
                     <div id="pr-list" class="space-y-2 max-h-[32rem] overflow-y-auto pr-1"></div>
                     <p class="text-[11px] text-slate-500 leading-relaxed">Çevrimiçi: son ~2,5 dakika içinde sinyal gelen cihazlar. Süre: sekme açık ve görünürken geçen aktif süredir. Yönetici olarak giriş yapmışken kendi ziyaretin sayılmaz.</p>`)}
                   ${sect("Mevcut özel ders notları", `<div id="admin-lessons-list" class="space-y-2"></div>`, "admin-existing-lessons")}
@@ -6423,6 +6431,7 @@ if (durum == "Aktif")
             document.body.appendChild(root);
             A("pr-search").addEventListener("input", renderAdminPresence);
             A("pr-filter").addEventListener("change", renderAdminPresence);
+            A("pr-kind-filter").addEventListener("change", renderAdminPresence);
 
             const screenPresetDefaults = {
                 major: { icon: "🚀", badge: "BÜYÜK GÜNCELLEME", title: "Yeni WEB UI sürümü yayında!", message: "Sitemiz yenilendi. Yeni özellikleri keşfetmek için hemen göz at.", action: "Yenilikleri keşfet", theme: "blue" },
@@ -6777,12 +6786,14 @@ if (durum == "Aktif")
             if (adminPresenceErr) {
                 list.innerHTML = `<p class="text-xs text-rose-300">Liste okunamadı (${escapeHtml(adminPresenceErr)}). Firestore kurallarına "presence" bölümünü eklediğinden emin ol.</p>`;
                 A("pr-summary").innerHTML = "";
+                A("pr-filter-count").textContent = "";
                 return;
             }
             const now = Date.now();
             const today = presenceDayKey(now);
             const q = (A("pr-search").value || "").trim().toLocaleLowerCase("tr-TR");
             const f = A("pr-filter").value;
+            const kindFilter = A("pr-kind-filter").value;
             const all = adminPresence.map((p) => ({ p, ...presenceRowInfo(p, now) }));
 
             const cOnline = all.filter((r) => r.status === "online").length;
@@ -6799,8 +6810,13 @@ if (durum == "Aktif")
             const order = { online: 0, away: 1, offline: 2 };
             const rows = all
                 .filter((r) => f === "all" || (f === "online" ? r.status !== "offline" : r.status === "offline"))
-                .filter((r) => !q || [r.p.userName, r.p.label, r.p.device, r.p.kind === "guest" ? "misafir" : ""].join(" ").toLocaleLowerCase("tr-TR").includes(q))
+                .filter((r) => {
+                    const kind = r.p.kind === "key" || r.p.kind === "temp" ? r.p.kind : "guest";
+                    return kindFilter === "all" || (kindFilter === "licensed" ? kind !== "guest" : kind === kindFilter);
+                })
+                .filter((r) => !q || [r.p.userName, r.p.label, r.p.device, r.p.kind !== "key" && r.p.kind !== "temp" ? "misafir" : ""].join(" ").toLocaleLowerCase("tr-TR").includes(q))
                 .sort((a, b) => (order[a.status] - order[b.status]) || (b.ls - a.ls));
+            A("pr-filter-count").textContent = `${rows.length} / ${all.length} cihaz gösteriliyor • Üstteki özet tüm cihazlara ait.`;
 
             list.innerHTML = rows.length ? rows.map(({ p, ls, status }) => {
                 const name = p.userName || (p.kind === "guest" ? "Misafir" : "İsim girilmedi");
@@ -6830,7 +6846,7 @@ if (durum == "Aktif")
                   <div class="text-slate-300">${statusText}</div>
                   <div class="text-slate-400">Bugün <b class="text-slate-200">${todaySec ? presenceFmtDur(todaySec) : "—"}</b> • Toplam <b class="text-slate-200">${presenceFmtDur(p.totalSeconds)}</b> • ${status === "offline" ? "Son oturum" : "Bu oturum"} ${presenceFmtDur(p.sessionSeconds)} • ${Number(p.sessionCount) || 1} oturum • ${escapeHtml(p.device || "")}</div>
                 </div>`;
-            }).join("") : `<p class="text-xs text-slate-400">${all.length ? "Aramayla eşleşen ziyaretçi yok." : "Henüz kayıtlı ziyaretçi yok. Birisi siteyi açtığında burada görünür."}</p>`;
+            }).join("") : `<p class="text-xs text-slate-400">${all.length ? "Seçilen filtrelerle eşleşen ziyaretçi yok." : "Henüz kayıtlı ziyaretçi yok. Birisi siteyi açtığında burada görünür."}</p>`;
         }
 
         function renderAdminLessons() {
