@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.19.0](https://github.com/keremdmrbs/ktu-csharp/compare/v1.18.2...v1.19.0) (2026-12-30)
+
+
+### Features
+
+* **admin:** add guest and visitor type filters ([#37](https://github.com/keremdmrbs/ktu-csharp/issues/37)) ([fc55ca9](https://github.com/keremdmrbs/ktu-csharp/commit/fc55ca9c2118f86fdec48f00ddc3293225cbd818))
+* **admin:** add visitor type and guest filters ([8c01265](https://github.com/keremdmrbs/ktu-csharp/commit/8c01265897501dc754f83ca585879d6f696eb8e6))
+* **ui:** add independent React Bits theme ([c7537df](https://github.com/keremdmrbs/ktu-csharp/commit/c7537df1c3b45a596f0d99928a8eb91a12ea6724))
+* **ui:** add React Bits micro interactions and scroll effects ([64431ad](https://github.com/keremdmrbs/ktu-csharp/commit/64431ad06f9956a63589262a8176119de00b3d07))
+
+
+### Bug Fixes
+
+* **ui:** revert React Bits theme experiment ([7f0ef04](https://github.com/keremdmrbs/ktu-csharp/commit/7f0ef048dd49ec949a71377c5cddf0ac60a0818b))
+
 ## [1.18.2](https://github.com/keremdmrbs/ktu-csharp/compare/v1.18.1...v1.18.2) (2026-12-28)
 
 
